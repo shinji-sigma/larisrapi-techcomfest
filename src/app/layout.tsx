@@ -4,9 +4,9 @@ import { AppStoreProvider } from "@/hooks/useAppStore";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
-  title: "LarisRapi — Catatan Harian & Rencana Produksi Roti/Jajanan",
+  title: "LarisRapi — Asisten Operasional & Analitik UMKM Roti/Jajanan",
   description:
-    "Aplikasi pencatatan produksi, penjualan, sisa terbuang, penanda stok habis sebelum tutup, dan saran rencana produksi besok secara deterministik untuk penjual roti dan jajanan harian.",
+    "Asisten operasional UMKM roti dan jajanan harian untuk pencatatan produksi, analisis omzet & laba kotor, pengendalian limbah produksi, dan saran produksi besok secara deterministik.",
   icons: {
     icon: "/icon.svg",
   },

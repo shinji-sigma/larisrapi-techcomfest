@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   CalendarClock,
   ClipboardEdit,
   Croissant,
@@ -18,10 +19,11 @@ import {
 import { useAppStore } from "@/hooks/useAppStore";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Ringkasan", shortLabel: "Ringkasan", icon: LayoutDashboard },
+  { href: "/", label: "Ringkasan", shortLabel: "Ringkas", icon: LayoutDashboard },
   { href: "/catat", label: "Catat Harian", shortLabel: "Catat", icon: ClipboardEdit },
   { href: "/rencana-besok", label: "Rencana Besok", shortLabel: "Besok", icon: CalendarClock },
   { href: "/riwayat", label: "Riwayat", shortLabel: "Riwayat", icon: History },
+  { href: "/laporan", label: "Laporan", shortLabel: "Laporan", icon: BarChart3 },
   { href: "/produk", label: "Produk", shortLabel: "Produk", icon: Package },
 ];
 
@@ -212,9 +214,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navigasi bawah"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-neutral-200/80 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-neutral-200/80 bg-white/85 backdrop-blur-md supports-[backdrop-filter]:bg-white/75 px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
       >
-        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+        <div className="grid grid-cols-6 gap-0.5 max-w-lg mx-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -225,7 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-medium transition-colors active:scale-95 ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-medium transition-colors active:scale-95 ${
                   active ? "text-amber-700" : "text-neutral-500"
                 }`}
               >
@@ -233,7 +235,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="h-[18px] w-[18px]"
                   strokeWidth={active ? 2.2 : 1.75}
                 />
-                <span>{item.shortLabel}</span>
+                <span className="truncate max-w-full">{item.shortLabel}</span>
               </Link>
             );
           })}
