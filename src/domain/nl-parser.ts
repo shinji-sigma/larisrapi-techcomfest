@@ -1,0 +1,344 @@
+import type { DailyRecord, DraftRecordItem, Product } from "./types";
+import { revalidateDraftBatch } from "./validation";
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeText(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+interface ProductMatchResult {
+  product: Product | null;
+  matchedTerm: string;
+  detectedName: string;
+}
+
+function matchProductInSegment(
+  segment: string,
+  products: Product[]
+): ProductMatchResult {
+  const normalized = normalizeText(segment);
+
+  // Bangun kandidat (nama & alias), urutkan dari yang terpanjang agar "roti cokelat" menang atas "roti"
+  const candidates: Array<{ product: Product; term: string }> = [];
+  for (const product of products) {
+    const terms = [product.name, ...product.aliases]
+      .map((t) => normalizeText(t))
+      .filter(Boolean);
+    const uniqueTerms = Array.from(new Set(terms));
+    for (const term of uniqueTerms) {
+      candidates.push({ product, term });
+    }
+  }
+  candidates.sort((a, b) => b.term.length - a.term.length);
+
+  for (const candidate of candidates) {
+    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(candidate.term)}($|[^a-z0-9])`, "i");
+    if (pattern.test(normalized)) {
+      return {
+        product: candidate.product,
+        matchedTerm: candidate.term,
+        detectedName: candidate.product.name,
+      };
+    }
+  }
+
+  // Fallback: coba tebak nama produk dari frasa awal (mis. "buat 20 pastel, ...")
+  const guessAfterProduced = normalized.match(
+    /(?:buat|bikin|produksi|goreng|panggang|masak|siapkan)\s+\d+\s+([a-z][a-z\s]{1,25}?)(?=,|\.|;|\b(?:terjual|laku|jual|dibagikan|bagi|kasih|dibuang|terbuang|sisa|habis|ludes)\b|$)/i
+  );
+  if (guessAfterProduced?.[1]) {
+    return {
+      product: null,
+      matchedTerm: "",
+      detectedName: guessAfterProduced[1].trim(),
+    };
+  }
+
+  const guessBeforeNumber = normalized.match(
+    /^(?:buat|bikin|produksi|goreng|panggang)?\s*([a-z][a-z\s]{1,25}?)\s+\d+/i
+  );
+  if (guessBeforeNumber?.[1]) {
+    const cleaned = guessBeforeNumber[1]
+      .replace(/^(buat|bikin|produksi|goreng|panggang)\s+/i, "")
+      .trim();
+    if (cleaned && !/^(terjual|laku|dibagikan|dibuang|terbuang)$/.test(cleaned)) {
+      return {
+        product: null,
+        matchedTerm: "",
+        detectedName: cleaned,
+      };
+    }
+  }
+
+  return { product: null, matchedTerm: "", detectedName: "" };
+}
+
+function extractTime(segment: string): {
+  time: string | null;
+  cleanedSegment: string;
+} {
+  // Tangkap pola "jam 14.30", "pukul 15:00", "jam 14", "pk 13.15"
+  const timeRegex =
+    /\b(?:jam|pukul|pk\.?)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(?:wib|wita|wit|pagi|siang|sore|malam))?\b/i;
+  const match = segment.match(timeRegex);
+  if (!match) {
+    return { time: null, cleanedSegment: segment };
+  }
+
+  let hour = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  const lowerFull = match[0].toLowerCase();
+
+  if ((lowerFull.includes("siang") || lowerFull.includes("sore")) && hour >= 1 && hour <= 11) {
+    hour += 12;
+  } else if (lowerFull.includes("malam") && hour >= 1 && hour <= 11) {
+    hour += 12;
+  }
+
+  if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+    const formatted = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    return {
+      time: formatted,
+      cleanedSegment: segment.replace(match[0], " "),
+    };
+  }
+
+  return { time: null, cleanedSegment: segment };
+}
+
+function extractMetric(
+  text: string,
+  keywords: string[]
+): number | null {
+  const kwGroup = keywords.map(escapeRegExp).join("|");
+  // Pola 1: kata kunci diikuti angka (opsional ada kata pendek di tengah seperti "donat", "sebanyak", "total")
+  const forwardRegex = new RegExp(
+    `\\b(?:${kwGroup})\\b(?:\\s+(?:sebanyak|total|sekitar|kira-kira))?\\s*[:=]?\\s*(\\d+)\\b`,
+    "i"
+  );
+  const forwardMatch = text.match(forwardRegex);
+  if (forwardMatch?.[1]) {
+    return Number(forwardMatch[1]);
+  }
+
+  // Pola 2: angka diikuti kata kunci ("31 terjual", "4 dibagikan")
+  const backwardRegex = new RegExp(
+    `\\b(\\d+)\\s*(?:pcs|buah|biji|potong)?\\s*(?:${kwGroup})\\b`,
+    "i"
+  );
+  const backwardMatch = text.match(backwardRegex);
+  if (backwardMatch?.[1]) {
+    return Number(backwardMatch[1]);
+  }
+
+  return null;
+}
+
+function extractProducedQty(
+  text: string,
+  matchedProductTerm: string
+): number | null {
+  // 1. Cek pola eksplisit dengan kata kunci produksi
+  const producedKeywords = [
+    "dibuat",
+    "buat",
+    "bikin",
+    "produksi",
+    "membuat",
+    "goreng",
+    "panggang",
+    "masak",
+    "stok awal",
+    "stok",
+    "siapkan",
+  ];
+  const direct = extractMetric(text, producedKeywords);
+  if (direct !== null) return direct;
+
+  // 2. Cek pola "buat [nama produk] 40" atau "[nama produk] 40" di awal klausa
+  if (matchedProductTerm) {
+    const afterName = new RegExp(
+      `\\b${escapeRegExp(matchedProductTerm)}\\b\\s*(?:sebanyak|total)?\\s*[:=]?\\s*(\\d+)\\b`,
+      "i"
+    );
+    const mAfter = text.match(afterName);
+    if (mAfter?.[1]) return Number(mAfter[1]);
+
+    const beforeName = new RegExp(
+      `\\b(\\d+)\\s*(?:pcs|buah|biji|potong)?\\s*${escapeRegExp(matchedProductTerm)}\\b`,
+      "i"
+    );
+    const mBefore = text.match(beforeName);
+    if (mBefore?.[1]) return Number(mBefore[1]);
+  }
+
+  return null;
+}
+
+export function splitNaturalLanguageInput(rawInput: string): string[] {
+  return rawInput
+    .split(/[\n;]+/)
+    .map((line) => line.replace(/^[-*•\d.)]+\s*/, "").trim())
+    .filter((line) => line.length > 0);
+}
+
+export function parseNaturalLanguageToDrafts(
+  rawInput: string,
+  date: string,
+  products: Product[],
+  existingRecords: DailyRecord[]
+): DraftRecordItem[] {
+  const segments = splitNaturalLanguageInput(rawInput);
+  if (segments.length === 0) return [];
+
+  const drafts: DraftRecordItem[] = segments.map((segment, index) => {
+    const { time: soldOutTime, cleanedSegment } = extractTime(segment);
+    const working = normalizeText(cleanedSegment);
+    const productMatch = matchProductInSegment(working, products);
+
+    const producedQty = extractProducedQty(working, productMatch.matchedTerm);
+    let soldQty = extractMetric(working, [
+      "terjual",
+      "laku",
+      "jual",
+      "dibeli",
+      "beli",
+    ]);
+    let sharedQty = extractMetric(working, [
+      "dibagikan",
+      "bagikan",
+      "bagi",
+      "kasih",
+      "dikasih",
+      "bonus",
+      "tester",
+      "dimakan",
+      "konsumsi",
+      "sedekah",
+    ]);
+    let wastedQty = extractMetric(working, [
+      "dibuang",
+      "terbuang",
+      "buang",
+      "basi",
+      "rusak",
+      "gagal",
+      "waste",
+      "tidak laku",
+    ]);
+
+    const soldOutBeforeClose =
+      /\b(habis sebelum tutup|sold\s*out|ludes|habis duluan|habis lebih awal|habis jam|habis pukul|habis semua|laku semua)\b/i.test(
+        segment
+      ) || soldOutTime !== null;
+
+    const inferredFields: string[] = [];
+
+    // Resolusi frasa deterministik "sisanya ..."
+    const remainderWasted =
+      /\b(?:sisanya|sisa)\s+(?:dibuang|terbuang|buang|basi|rusak)\b/i.test(
+        working
+      );
+    const remainderShared =
+      /\b(?:sisanya|sisa)\s+(?:dibagikan|bagikan|bagi|dikasih|kasih|dimakan|sedekah)\b/i.test(
+        working
+      );
+    const remainderSold =
+      /\b(?:sisanya|sisa)\s+(?:terjual|laku|habis)\b/i.test(working);
+    const allSold = /\b(?:habis semua|laku semua|ludes|terjual semua)\b/i.test(
+      working
+    );
+
+    if (producedQty !== null) {
+      if (allSold && soldQty === null) {
+        const knownOut = (sharedQty ?? 0) + (wastedQty ?? 0);
+        soldQty = Math.max(0, producedQty - knownOut);
+        inferredFields.push("soldQty");
+      }
+
+      if (remainderWasted && wastedQty === null) {
+        const knownOut = (soldQty ?? 0) + (sharedQty ?? 0);
+        wastedQty = Math.max(0, producedQty - knownOut);
+        inferredFields.push("wastedQty");
+      } else if (remainderShared && sharedQty === null) {
+        const knownOut = (soldQty ?? 0) + (wastedQty ?? 0);
+        sharedQty = Math.max(0, producedQty - knownOut);
+        inferredFields.push("sharedQty");
+      } else if (remainderSold && soldQty === null) {
+        const knownOut = (sharedQty ?? 0) + (wastedQty ?? 0);
+        soldQty = Math.max(0, producedQty - knownOut);
+        inferredFields.push("soldQty");
+      }
+    }
+
+    // Jika kuantitas keluar lain tidak disebut sama sekali sementara dibuat & terjual disebut,
+    // default-kan shared/wasted ke 0 agar pengguna tidak repot mengetik 0 (ditandai inferred).
+    if (producedQty !== null && soldQty !== null) {
+      if (sharedQty === null) {
+        sharedQty = 0;
+        inferredFields.push("sharedQty");
+      }
+      if (wastedQty === null) {
+        wastedQty = 0;
+        inferredFields.push("wastedQty");
+      }
+    }
+
+    // Ekstrak catatan opsional dalam tanda kurung "(hujan deras)" atau setelah "catatan:"
+    let notes: string | null = null;
+    const noteParen = segment.match(/\(([^)]+)\)/);
+    const noteLabel = segment.match(/(?:catatan|ket|note)\s*[:=-]\s*(.+)$/i);
+    if (noteLabel?.[1]) {
+      notes = noteLabel[1].trim();
+    } else if (noteParen?.[1]) {
+      notes = noteParen[1].trim();
+    }
+
+    return {
+      tempId: `draft-${Date.now()}-${index}`,
+      date,
+      matchedProductId: productMatch.product?.id ?? null,
+      detectedProductName: productMatch.detectedName,
+      producedQty,
+      soldQty,
+      sharedQty,
+      wastedQty,
+      soldOutBeforeClose,
+      soldOutTime,
+      notes,
+      rawSegment: segment,
+      sourceType: "natural_language",
+      inferredFields,
+      issues: [],
+    };
+  });
+
+  return revalidateDraftBatch(drafts, products, existingRecords);
+}
+
+export function createManualDraftItem(
+  date: string,
+  product: Product | null,
+  existingRecord?: DailyRecord
+): DraftRecordItem {
+  return {
+    tempId: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    date,
+    matchedProductId: product?.id ?? null,
+    detectedProductName: product?.name ?? "",
+    producedQty: existingRecord?.producedQty ?? product?.defaultBatchQty ?? null,
+    soldQty: existingRecord?.soldQty ?? 0,
+    sharedQty: existingRecord?.sharedQty ?? 0,
+    wastedQty: existingRecord?.wastedQty ?? 0,
+    soldOutBeforeClose: existingRecord?.soldOutBeforeClose ?? false,
+    soldOutTime: existingRecord?.soldOutTime ?? null,
+    notes: existingRecord?.notes ?? null,
+    rawSegment: "",
+    sourceType: "manual",
+    inferredFields: [],
+    issues: [],
+  };
+}
