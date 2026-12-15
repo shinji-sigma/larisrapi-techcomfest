@@ -23,7 +23,7 @@ Penjual roti dan jajanan harian (3–10 jenis produk) sering menghadapi dua kebo
 ## Fitur Utama
 
 1. **Kondisi Awal Bersih + Simulasi 7 Hari 1-Klik (`/`)** — tanpa login wajib, ruang data terisolasi otomatis di browser masing-masing pengguna, lengkap dengan **Ekspor/Impor JSON**.
-2. **Pencatatan Bahasa Sehari-hari, Suara & Manual + Review Draft (`/catat`)** — *live preview* responsif, penanda angka hasil kalkulasi `'sisanya'`, validasi angka ketat, serta integrasi **Gemini 2.5 Flash** (opsional) dengan *fallback* otomatis ke parser lokal deterministik.
+2. **Pencatatan Bahasa Sehari-hari, Suara & Manual + Review Draft (`/catat`)** — *live preview* responsif, penanda angka hasil kalkulasi `'sisanya'`, validasi angka ketat, serta integrasi **Gemini 3.5 Flash Lite** (opsional) dengan *fallback* otomatis ke parser lokal deterministik.
 3. **Dashboard Harian & Bar Komposisi Interaktif (`/`)** — ringkasan angka `tabular-nums`, bar komposisi per produk interaktif saat di-hover/klik, sorotan stok habis sebelum tutup, dan estimasi biaya terbuang berdasarkan cakupan HPP.
 4. **Rencana Produksi Besok Deterministik + Cetak Dapur & CSV (`/rencana-besok`)** — *Weighted Moving Average* 7 hari, *stockout boost* (+10–15%), pengurangan saat *waste* > 15%, guardrail ±25%, penjelasan rumus terbuka, kontrol stepper taktil, **Cetak Daftar Dapur**, dan **Unduh CSV**.
 5. **Riwayat & Tren 7/14 Hari + Ekspor CSV (`/riwayat`)** — grafik tren, efisiensi jual, filter per produk, dan ekspor CSV siap buka di Excel.
@@ -40,11 +40,11 @@ npm run dev
 ```
 Buka `http://localhost:3000`.
 
-### Mengaktifkan Ekstraksi Gemini 2.5 Flash (Opsional)
+### Mengaktifkan Ekstraksi Gemini 3.5 Flash Lite (Opsional)
 Salin `.env.example` menjadi `.env.local` (atau set di environment server):
 ```bash
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 Tanpa `GEMINI_API_KEY`, aplikasi tetap berjalan 100% normal menggunakan parser bahasa Indonesia deterministik lokal.
 

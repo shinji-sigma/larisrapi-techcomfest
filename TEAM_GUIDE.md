@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-*(Opsional untuk mengaktifkan ekstraksi Gemini 2.5 Flash)*:
+*(Opsional untuk mengaktifkan ekstraksi Gemini 3.5 Flash Lite)*:
 ```bash
 cp .env.example .env.local
 # Lalu isi GEMINI_API_KEY di .env.local (file ini otomatis diabaikan Git)

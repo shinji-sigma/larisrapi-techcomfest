@@ -140,7 +140,7 @@ export async function POST(request: Request) {
 
     const { rawInput, date, products, existingRecords } = parsed.data;
     const apiKey = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
     if (apiKey) {
       try {
