@@ -2,6 +2,7 @@
 
 **Web Application Competition — TECHCOMFEST 2027 (UKM PCC Politeknik Negeri Semarang)**
 
+- **Live Web App (HTTPS)**: https://larispas.shinframe.my.id
 - **Sub-Tema**: Sub-Tema 2 — *Economy & Digital Empowerment (UMKM / Ekonomi Kreatif)*
 - **SDG Terkait**: **SDG 8** (*Decent Work and Economic Growth*) — meningkatkan efisiensi operasional UMKM harian dengan menekan kerugian barang terbuang (*food waste cost*) dan mencegah hilangnya omzet akibat stok habis sebelum tutup.
 
