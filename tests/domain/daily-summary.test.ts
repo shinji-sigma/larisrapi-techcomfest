@@ -26,10 +26,22 @@ describe("computeDailySummary", () => {
     expect(summary.wasteCostCoveredProducts).toBe(2);
     expect(summary.wasteCostMissingProducts).toBe(1);
 
+    // Biaya dibagikan dicatat terpisah: Donat 4x2500=10.000, Roti Cokelat 2x4200=8.400, Lemper missing
+    expect(summary.estimatedSharedCostTotal).toBe(18400);
+    expect(summary.sharedCostCoveredProducts).toBe(2);
+    expect(summary.sharedCostMissingProducts).toBe(1);
+
     const lemperStatus = summary.perProduct.find(
       (p) => p.productId === "prod-lemper"
     );
     expect(lemperStatus?.estimatedWasteCost).toBeNull();
+    expect(lemperStatus?.estimatedSharedCost).toBeNull();
+
+    const donatStatus = summary.perProduct.find(
+      (p) => p.productId === "prod-donat"
+    );
+    expect(donatStatus?.estimatedWasteCost).toBe(12500);
+    expect(donatStatus?.estimatedSharedCost).toBe(10000);
   });
 
   it("mengembalikan estimatedWasteCostTotal = null jika semua produk terbuang tidak punya biaya/unit", () => {
@@ -47,5 +59,8 @@ describe("computeDailySummary", () => {
     expect(summary.estimatedWasteCostTotal).toBeNull();
     expect(summary.wasteCostCoveredProducts).toBe(0);
     expect(summary.wasteCostMissingProducts).toBe(3);
+    expect(summary.estimatedSharedCostTotal).toBeNull();
+    expect(summary.sharedCostCoveredProducts).toBe(0);
+    expect(summary.sharedCostMissingProducts).toBe(3);
   });
 });

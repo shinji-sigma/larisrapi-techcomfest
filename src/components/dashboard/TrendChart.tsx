@@ -28,11 +28,11 @@ export function TrendChart({ data, height = 220 }: TrendChartProps) {
     <div className="space-y-3">
       <div className="flex items-center gap-4 text-xs text-neutral-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-neutral-900" />
+          <span className="h-2 w-2 rounded-full bg-brand-600" />
           Terjual
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-neutral-300" />
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
           Dibagikan
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -51,28 +51,28 @@ export function TrendChart({ data, height = 220 }: TrendChartProps) {
             <CartesianGrid
               vertical={false}
               strokeDasharray="2 4"
-              stroke="#e5e5e5"
+              stroke="#e6e1d6"
             />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: "#737373" }}
-              axisLine={{ stroke: "#e5e5e5" }}
+              tick={{ fontSize: 11, fill: "#6f7c72" }}
+              axisLine={{ stroke: "#e6e1d6" }}
               tickLine={false}
               dy={6}
             />
             <YAxis
-              tick={{ fontSize: 11, fill: "#737373" }}
+              tick={{ fontSize: 11, fill: "#6f7c72" }}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}
             />
             <Tooltip
-              cursor={{ fill: "rgba(0,0,0,0.03)" }}
+              cursor={{ fill: "rgba(20, 86, 64, 0.05)" }}
               contentStyle={{
-                backgroundColor: "#ffffff",
-                borderColor: "#e5e5e5",
+                backgroundColor: "#fffdf8",
+                borderColor: "#e5e0d3",
                 borderRadius: "12px",
-                boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+                boxShadow: "0 8px 24px rgba(8, 45, 32, 0.10)",
                 fontSize: "12px",
                 fontVariantNumeric: "tabular-nums",
               }}
@@ -81,14 +81,14 @@ export function TrendChart({ data, height = 220 }: TrendChartProps) {
               dataKey="sold"
               name="Terjual"
               stackId="a"
-              fill="#171717"
+              fill="#145640"
               radius={[0, 0, 0, 0]}
             />
             <Bar
               dataKey="shared"
               name="Dibagikan"
               stackId="a"
-              fill="#d4d4d4"
+              fill="#e8a33d"
               radius={[0, 0, 0, 0]}
             />
             <Bar

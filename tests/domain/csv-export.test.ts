@@ -12,6 +12,20 @@ describe("csv-export deterministik", () => {
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
     expect(lines).toHaveLength(5); // 1 header + 4 baris
     expect(lines[0]).toContain("Tanggal;Produk;Satuan;Dibuat;Terjual");
+    expect(lines[0]).toContain("Est. Biaya Dibagikan (Rp)");
+  });
+
+  it("menulis nominal biaya dibagikan pada baris CSV riwayat", () => {
+    const donatRec = seed.records.find(
+      (r) => r.productId === "prod-donat" && r.date === "2026-12-15"
+    )!;
+    const csv = buildRecordsCsv([donatRec], seed.products);
+    const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
+    const header = lines[0].split(";");
+    const sharedCol = header.indexOf("Est. Biaya Dibagikan (Rp)");
+    expect(sharedCol).toBeGreaterThan(-1);
+    // Donat hari anchor: 4 dibagikan x HPP 2500 = 10.000
+    expect(lines[1].split(";")[sharedCol]).toBe("10000");
   });
 
   it("menghasilkan CSV rencana produksi besok lengkap dengan selisih dan catatan berkoma", () => {

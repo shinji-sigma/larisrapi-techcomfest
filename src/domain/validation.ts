@@ -110,7 +110,7 @@ export function validateDraftItem(
         field: "general",
         severity: "error",
         code: "OUTFLOW_EXCEEDS_PRODUCED",
-        message: `Total keluar (${sold} terjual + ${shared} dibagikan + ${wasted} terbuang = ${totalOut}) melebihi jumlah dibuat (${produced}). Kurangi angka keluar atau perbaiki jumlah dibuat.`,
+        message: "Melebihi jumlah dibuat. Kurangi angka keluar atau perbaiki jumlah dibuat.",
       });
     }
 

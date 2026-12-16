@@ -25,12 +25,26 @@ export function calculateWasteRate(
   return Math.max(0, Math.min(1, wastedQty / producedQty));
 }
 
+function calculateEstimatedQtyCost(
+  qty: number,
+  costPerUnit: number | null
+): number | null {
+  if (costPerUnit === null || costPerUnit === undefined) return null;
+  return Math.max(0, qty) * costPerUnit;
+}
+
 export function calculateEstimatedWasteCost(
   wastedQty: number,
   costPerUnit: number | null
 ): number | null {
-  if (costPerUnit === null || costPerUnit === undefined) return null;
-  return Math.max(0, wastedQty) * costPerUnit;
+  return calculateEstimatedQtyCost(wastedQty, costPerUnit);
+}
+
+export function calculateEstimatedSharedCost(
+  sharedQty: number,
+  costPerUnit: number | null
+): number | null {
+  return calculateEstimatedQtyCost(sharedQty, costPerUnit);
 }
 
 export function calculateEstimatedRevenue(

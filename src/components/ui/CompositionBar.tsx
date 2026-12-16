@@ -13,6 +13,7 @@ interface CompositionBarProps {
   remainingQty: number;
   unit: string;
   estimatedWasteCost: number | null;
+  estimatedSharedCost: number | null;
 }
 
 interface SegmentInfo {
@@ -24,6 +25,7 @@ interface SegmentInfo {
   dotClass: string;
   textClass: string;
   extra?: string;
+  extraClass?: string;
 }
 
 export function CompositionBar({
@@ -34,6 +36,7 @@ export function CompositionBar({
   remainingQty,
   unit,
   estimatedWasteCost,
+  estimatedSharedCost,
 }: CompositionBarProps) {
   const [hoveredKey, setHoveredKey] = useState<SegmentKey | null>(null);
   const [lockedKey, setLockedKey] = useState<SegmentKey | null>(null);
@@ -47,18 +50,25 @@ export function CompositionBar({
       label: "Terjual",
       qty: soldQty,
       pct: soldQty / denom,
-      barClass: "bg-neutral-900",
-      dotClass: "bg-neutral-900",
-      textClass: "text-neutral-900",
+      barClass: "bg-brand-600",
+      dotClass: "bg-brand-600",
+      textClass: "text-brand-700",
     },
     {
       key: "shared",
       label: "Dibagikan",
       qty: sharedQty,
       pct: sharedQty / denom,
-      barClass: "bg-neutral-400",
-      dotClass: "bg-neutral-400",
-      textClass: "text-neutral-700",
+      barClass: "bg-amber-400",
+      dotClass: "bg-amber-400",
+      textClass: "text-amber-700",
+      extra:
+        sharedQty > 0
+          ? estimatedSharedCost !== null
+            ? formatRupiah(estimatedSharedCost)
+            : "tanpa HPP"
+          : undefined,
+      extraClass: "text-amber-700",
     },
     {
       key: "wasted",
@@ -74,15 +84,16 @@ export function CompositionBar({
             ? formatRupiah(estimatedWasteCost)
             : "tanpa HPP"
           : undefined,
+      extraClass: "text-rose-700",
     },
     {
       key: "remaining",
       label: "Sisa",
       qty: remainingQty,
       pct: remainingQty / denom,
-      barClass: "bg-amber-500/80",
-      dotClass: "bg-amber-500/80",
-      textClass: "text-amber-700",
+      barClass: "bg-neutral-300",
+      dotClass: "bg-neutral-300",
+      textClass: "text-neutral-600",
     },
   ];
 
@@ -163,7 +174,9 @@ export function CompositionBar({
               {activeSegment.extra && (
                 <>
                   <span className="text-neutral-300">·</span>
-                  <span className="text-rose-700">{activeSegment.extra}</span>
+                  <span className={activeSegment.extraClass ?? "text-neutral-600"}>
+                    {activeSegment.extra}
+                  </span>
                 </>
               )}
             </span>

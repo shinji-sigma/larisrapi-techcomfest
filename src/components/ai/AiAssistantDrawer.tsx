@@ -66,7 +66,7 @@ function FormattedAssistantMessage({ text }: { text: string }) {
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2">
-              <span className="text-amber-700 font-bold leading-relaxed select-none">
+              <span className="text-brand-700 font-bold leading-relaxed select-none">
                 •
               </span>
               <span className="flex-1">{renderInlineMarkdown(bulletMatch[1])}</span>
@@ -78,7 +78,7 @@ function FormattedAssistantMessage({ text }: { text: string }) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-1.5">
-              <span className="text-amber-800 font-semibold tabular leading-relaxed shrink-0">
+              <span className="text-brand-700 font-semibold tabular leading-relaxed shrink-0">
                 {numMatch[1]}
               </span>
               <span className="flex-1">{renderInlineMarkdown(numMatch[2])}</span>
@@ -212,7 +212,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
         {/* Header */}
         <div className="px-5 py-4 border-b border-neutral-200/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="h-8 w-8 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center">
+            <span className="h-8 w-8 rounded-xl bg-brand-50 border border-brand-200/80 text-brand-700 flex items-center justify-center">
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
@@ -249,7 +249,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-[#FBFBFD]">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 bg-[#f7f3ea]">
           {messages.length === 0 ? (
             <div className="space-y-4 pt-2">
               <div className="rounded-2xl border border-neutral-200/80 bg-white p-4 space-y-1.5">
@@ -272,7 +272,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                       key={q}
                       type="button"
                       onClick={() => sendMessage(q)}
-                      className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200/80 bg-white hover:border-amber-300 hover:bg-amber-50/30 text-xs text-neutral-700 hover:text-neutral-950 transition-all active:scale-[0.99] cursor-pointer"
+                      className="w-full text-left px-3.5 py-2.5 rounded-xl border border-neutral-200/80 bg-white hover:border-brand-300 hover:bg-brand-50/40 text-xs text-neutral-700 hover:text-brand-950 transition-all active:scale-[0.99] cursor-pointer"
                     >
                       {q}
                     </button>
@@ -291,7 +291,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 <div
                   className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                     msg.role === "user"
-                      ? "bg-neutral-950 text-white whitespace-pre-line"
+                      ? "bg-brand-800 text-white whitespace-pre-line"
                       : "bg-white border border-neutral-200/80 text-neutral-800"
                   }`}
                 >
@@ -314,7 +314,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
 
           {loading && (
             <div className="flex items-center gap-2 text-xs text-neutral-500">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-700" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-700" />
               <span>Menganalisis data toko...</span>
             </div>
           )}
@@ -335,12 +335,12 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             onChange={(e) => setInput(e.target.value)}
             placeholder="Tanya soal omzet, limbah, atau modal besok..."
             disabled={loading}
-            className="flex-1 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] focus:bg-white px-3.5 py-2 text-xs text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+            className="flex-1 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] focus:bg-white px-3.5 py-2 text-xs text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading}
-            className="h-9 w-9 inline-flex items-center justify-center rounded-xl bg-amber-700 hover:bg-amber-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed shrink-0"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed shrink-0"
             aria-label="Kirim pertanyaan"
           >
             <Send className="h-3.5 w-3.5" />

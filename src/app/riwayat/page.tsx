@@ -5,10 +5,12 @@ import Link from "next/link";
 import { Download, Flame, Pencil, Plus, Printer, Sparkles, Trash2 } from "lucide-react";
 import { TrendChart } from "@/components/charts/LazyCharts";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Select } from "@/components/ui/Select";
 import { buildRecordsCsv } from "@/domain/csv-export";
 import { computeMultiDayTrend } from "@/domain/daily-summary";
 import { formatDateId, formatPercent, formatRupiah } from "@/domain/formatting";
 import {
+  calculateEstimatedSharedCost,
   calculateEstimatedWasteCost,
   resolveCostPerUnit,
 } from "@/domain/stock-calculator";
@@ -58,6 +60,7 @@ export default function RiwayatPage() {
     let shared = 0;
     let wasted = 0;
     let wasteCost = 0;
+    let sharedCost = 0;
     let soldOutDays = 0;
 
     for (const rec of filteredRecords) {
@@ -69,9 +72,19 @@ export default function RiwayatPage() {
       const cost = resolveCostPerUnit(rec, productMap.get(rec.productId));
       const wc = calculateEstimatedWasteCost(rec.wastedQty, cost);
       if (wc !== null) wasteCost += wc;
+      const sc = calculateEstimatedSharedCost(rec.sharedQty, cost);
+      if (sc !== null) sharedCost += sc;
     }
 
-    return { produced, sold, shared, wasted, wasteCost, soldOutDays };
+    return {
+      produced,
+      sold,
+      shared,
+      wasted,
+      wasteCost,
+      sharedCost,
+      soldOutDays,
+    };
   }, [filteredRecords, productMap]);
 
   const handleDelete = (recordId: string, label: string) => {
@@ -121,7 +134,7 @@ export default function RiwayatPage() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/catat"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Catat Harian
@@ -154,18 +167,16 @@ export default function RiwayatPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={filterProductId}
-            onChange={(e) => setFilterProductId(e.target.value)}
-            className="rounded-xl border border-neutral-200/80 bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-amber-700 cursor-pointer"
-          >
-            <option value="all">Semua produk</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            onChange={setFilterProductId}
+            options={[
+              { value: "all", label: "Semua produk" },
+              ...products.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+            ariaLabel="Filter produk"
+            size="sm"
+          />
 
           <SegmentedControl
             size="sm"
@@ -191,7 +202,7 @@ export default function RiwayatPage() {
             type="button"
             onClick={() => window.print()}
             disabled={filteredRecords.length === 0}
-            className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-40 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+            className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:opacity-40 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
             title="Cetak riwayat atau simpan sebagai PDF"
           >
             <Printer className="h-3.5 w-3.5" />
@@ -202,7 +213,7 @@ export default function RiwayatPage() {
 
       {/* Ringkasan Akumulasi */}
       <section className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-neutral-200/80">
+        <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-x divide-neutral-200/80">
           <div className="p-5">
             <p className="text-xs font-medium text-neutral-500">Total Terjual</p>
             <p className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-950 tabular">
@@ -210,6 +221,9 @@ export default function RiwayatPage() {
               <span className="text-xs font-normal text-neutral-400 ml-1">
                 / {aggregateStats.produced}
               </span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-neutral-400 tabular">
+              {aggregateStats.shared} dibagikan
             </p>
             <p className="mt-0.5 text-[11px] text-neutral-400 tabular">
               Efisiensi jual{" "}
@@ -243,6 +257,14 @@ export default function RiwayatPage() {
             </p>
           </div>
           <div className="p-5">
+            <p className="text-xs font-medium text-neutral-500">
+              Est. Biaya Dibagikan
+            </p>
+            <p className="mt-1.5 text-xl sm:text-2xl font-semibold tracking-tight text-amber-700 tabular">
+              {formatRupiah(aggregateStats.sharedCost)}
+            </p>
+          </div>
+          <div className="p-5">
             <p className="text-xs font-medium text-neutral-500">Habis Awal</p>
             <p className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-amber-700 tabular">
               {aggregateStats.soldOutDays}×
@@ -268,7 +290,7 @@ export default function RiwayatPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200/80 bg-[#FBFBFD] text-neutral-500">
+              <thead className="border-b border-neutral-200/80 bg-[#f7f3ea] text-neutral-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">Tanggal</th>
                   <th className="px-4 py-3 font-medium">Produk</th>
@@ -279,6 +301,9 @@ export default function RiwayatPage() {
                   <th className="px-3 py-3 font-medium text-right">
                     Biaya Buang
                   </th>
+                  <th className="px-3 py-3 font-medium text-right">
+                    Biaya Bagi
+                  </th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium text-right">Aksi</th>
                 </tr>
@@ -288,6 +313,7 @@ export default function RiwayatPage() {
                   const prod = productMap.get(rec.productId);
                   const cost = resolveCostPerUnit(rec, prod);
                   const wc = calculateEstimatedWasteCost(rec.wastedQty, cost);
+                  const sc = calculateEstimatedSharedCost(rec.sharedQty, cost);
 
                   return (
                     <tr
@@ -323,11 +349,18 @@ export default function RiwayatPage() {
                       >
                         {rec.wastedQty}
                       </td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap tabular text-neutral-600">
+                      <td className="px-3 py-3 text-right whitespace-nowrap tabular text-rose-700">
                         {rec.wastedQty === 0
                           ? "—"
                           : wc !== null
                             ? formatRupiah(wc)
+                            : "Tanpa HPP"}
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap tabular text-amber-700">
+                        {rec.sharedQty === 0
+                          ? "—"
+                          : sc !== null
+                            ? formatRupiah(sc)
                             : "Tanpa HPP"}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">

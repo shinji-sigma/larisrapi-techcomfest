@@ -5,15 +5,17 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
-  Clock,
   Flame,
   Loader2,
   Plus,
   Sparkles,
   X,
 } from "lucide-react";
+import { Select } from "@/components/ui/Select";
+import { TimePicker } from "@/components/ui/TimePicker";
 import { formatRupiah } from "@/domain/formatting";
 import {
+  calculateEstimatedSharedCost,
   calculateEstimatedWasteCost,
   calculateRemainingQty,
 } from "@/domain/stock-calculator";
@@ -64,6 +66,10 @@ export function DraftReviewCard({
   const wasteCost =
     matchedProduct && draft.wastedQty !== null && draft.wastedQty >= 0
       ? calculateEstimatedWasteCost(draft.wastedQty, matchedProduct.costPerUnit)
+      : null;
+  const sharedCost =
+    matchedProduct && draft.sharedQty !== null && draft.sharedQty >= 0
+      ? calculateEstimatedSharedCost(draft.sharedQty, matchedProduct.costPerUnit)
       : null;
 
   const hasSisanyaPhrase = /\bsisa(?:nya)?\b/i.test(draft.rawSegment);
@@ -159,27 +165,24 @@ export function DraftReviewCard({
           <label className="block text-[11px] font-medium text-neutral-500 mb-1.5">
             Produk
           </label>
-          <select
+          <Select
             value={draft.matchedProductId ?? ""}
-            onChange={(e) =>
-              updateField("matchedProductId", e.target.value || null)
+            onChange={(nextValue) =>
+              updateField("matchedProductId", nextValue || null)
             }
-            className={`w-full rounded-xl border px-3 py-2 text-sm bg-white transition-colors focus:outline-none focus:border-amber-700 ${
-              !draft.matchedProductId
-                ? "border-rose-400 text-rose-700 bg-rose-50/30"
-                : "border-neutral-200/90 text-neutral-950"
-            }`}
-          >
-            <option value="">Pilih produk...</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-                {p.costPerUnit !== null
-                  ? ` · ${formatRupiah(p.costPerUnit)}`
-                  : " · tanpa HPP"}
-              </option>
-            ))}
-          </select>
+            options={products.map((p) => ({
+              value: p.id,
+              label: p.name,
+              meta:
+                p.costPerUnit !== null
+                  ? formatRupiah(p.costPerUnit)
+                  : "tanpa HPP",
+            }))}
+            placeholder="Pilih produk..."
+            ariaLabel="Produk"
+            size="md"
+            invalid={!draft.matchedProductId}
+          />
 
           {!draft.matchedProductId &&
             draft.detectedProductName.trim() &&
@@ -198,7 +201,7 @@ export function DraftReviewCard({
                     setCreatingProduct(false);
                   }
                 }}
-                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-brand-800 hover:text-brand-950 bg-brand-50 hover:bg-brand-100 border border-brand-200/80 px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {creatingProduct ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -259,7 +262,7 @@ export function DraftReviewCard({
                   onChange={(e) =>
                     updateField(field.key, parseIntOrNull(e.target.value))
                   }
-                  className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold tabular transition-colors focus:outline-none focus:border-amber-700 ${
+                  className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold tabular transition-colors focus:outline-none focus:border-brand-600 ${
                     hasFieldError
                       ? "border-rose-400 bg-rose-50/40 text-rose-800"
                       : isFromSisanya
@@ -274,7 +277,7 @@ export function DraftReviewCard({
       </div>
 
       {/* Bar Neraca Stok Real-time + Quick Fix */}
-      <div className="rounded-xl bg-[#FBFBFD] border border-neutral-200/80 px-3.5 py-2.5 mb-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="rounded-xl bg-[#f7f3ea] border border-neutral-200/80 px-3.5 py-2.5 mb-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular text-neutral-600">
           {remaining !== null ? (
             <>
@@ -297,7 +300,7 @@ export function DraftReviewCard({
                     ? "text-rose-600"
                     : remaining === 0
                       ? "text-neutral-900"
-                      : "text-amber-700"
+                      : "text-brand-700"
                 }
               >
                 Sisa {remaining}
@@ -310,9 +313,17 @@ export function DraftReviewCard({
                   </span>
                 </>
               )}
+              {sharedCost !== null && (draft.sharedQty ?? 0) > 0 && (
+                <>
+                  <span className="text-neutral-300">·</span>
+                  <span className="text-amber-700">
+                    Biaya dibagikan {formatRupiah(sharedCost)}
+                  </span>
+                </>
+              )}
               {matchedProduct &&
                 matchedProduct.costPerUnit === null &&
-                (draft.wastedQty ?? 0) > 0 && (
+                ((draft.wastedQty ?? 0) > 0 || (draft.sharedQty ?? 0) > 0) && (
                   <>
                     <span className="text-neutral-300">·</span>
                     <span className="text-neutral-400">tanpa HPP</span>
@@ -372,7 +383,7 @@ export function DraftReviewCard({
               onChange={(e) =>
                 updateField("soldOutBeforeClose", e.target.checked)
               }
-              className="h-3.5 w-3.5 rounded accent-amber-700"
+              className="h-3.5 w-3.5 rounded accent-brand-700"
             />
             <span className="inline-flex items-center gap-1">
               <Flame
@@ -387,18 +398,12 @@ export function DraftReviewCard({
           </label>
 
           {draft.soldOutBeforeClose && (
-            <label className="animate-pop inline-flex items-center gap-1 rounded-lg border border-neutral-200/90 bg-white px-2 py-1 text-xs text-neutral-700">
-              <Clock className="h-3 w-3 text-neutral-400" />
-              <input
-                type="time"
-                value={draft.soldOutTime ?? ""}
-                onChange={(e) =>
-                  updateField("soldOutTime", e.target.value || null)
-                }
-                className="bg-transparent focus:outline-none tabular"
-                aria-label="Jam habis"
-              />
-            </label>
+            <TimePicker
+              value={draft.soldOutTime}
+              onChange={(nextValue) =>
+                updateField("soldOutTime", nextValue || null)
+              }
+            />
           )}
         </div>
 
@@ -408,7 +413,7 @@ export function DraftReviewCard({
             value={draft.notes ?? ""}
             onChange={(e) => updateField("notes", e.target.value || null)}
             placeholder="Catatan singkat (opsional)"
-            className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+            className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
           />
         </div>
       </div>

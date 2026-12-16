@@ -296,7 +296,7 @@ export function AiProductImporter({
     <section className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="h-7 w-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center">
+          <span className="h-7 w-7 rounded-lg bg-brand-50 border border-brand-200/80 text-brand-700 flex items-center justify-center">
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
@@ -352,7 +352,7 @@ export function AiProductImporter({
                 key={ex.label}
                 type="button"
                 onClick={() => setTextInput(ex.text)}
-                className="text-[11px] px-2.5 py-1 rounded-lg border border-neutral-200/80 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 font-medium transition-all active:scale-95 cursor-pointer"
+                className="text-[11px] px-2.5 py-1 rounded-lg border border-neutral-200/80 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 font-medium transition-all active:scale-95 cursor-pointer"
               >
                 {ex.label}
               </button>
@@ -364,7 +364,7 @@ export function AiProductImporter({
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
             placeholder="Ketik 1 kata (mis. baygon) atau daftar produk & harga (mis. pastel 5rb modal 2500, lemper 4500)..."
-            className="w-full rounded-xl border border-neutral-200/90 bg-[#FBFBFD] focus:bg-white px-3.5 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+            className="w-full rounded-xl border border-neutral-200/90 bg-[#f7f3ea] focus:bg-white px-3.5 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
           />
         </div>
       )}
@@ -381,7 +381,7 @@ export function AiProductImporter({
           />
 
           {selectedImage ? (
-            <div className="rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3 flex items-center justify-between gap-3">
+            <div className="rounded-xl border border-neutral-200/80 bg-[#f7f3ea] p-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -411,7 +411,7 @@ export function AiProductImporter({
             <button
               type="button"
               onClick={() => imageInputRef.current?.click()}
-              className="w-full rounded-xl border border-dashed border-neutral-300 bg-[#FBFBFD] hover:bg-neutral-100/70 py-7 px-4 text-center space-y-1.5 transition-colors cursor-pointer"
+              className="w-full rounded-xl border border-dashed border-neutral-300 bg-[#f7f3ea] hover:bg-neutral-100/70 py-7 px-4 text-center space-y-1.5 transition-colors cursor-pointer"
             >
               <Camera className="h-5 w-5 text-neutral-400 mx-auto" />
               <p className="text-xs font-medium text-neutral-700">
@@ -437,10 +437,10 @@ export function AiProductImporter({
           />
 
           {selectedTable ? (
-            <div className="rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3 flex items-center justify-between gap-3">
+            <div className="rounded-xl border border-neutral-200/80 bg-[#f7f3ea] p-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="h-10 w-10 rounded-lg bg-white border border-neutral-200 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="h-5 w-5 text-amber-700" />
+                  <FileSpreadsheet className="h-5 w-5 text-brand-700" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-neutral-900 truncate">
@@ -466,7 +466,7 @@ export function AiProductImporter({
             <button
               type="button"
               onClick={() => tableInputRef.current?.click()}
-              className="w-full rounded-xl border border-dashed border-neutral-300 bg-[#FBFBFD] hover:bg-neutral-100/70 py-7 px-4 text-center space-y-1.5 transition-colors cursor-pointer"
+              className="w-full rounded-xl border border-dashed border-neutral-300 bg-[#f7f3ea] hover:bg-neutral-100/70 py-7 px-4 text-center space-y-1.5 transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="h-5 w-5 text-neutral-400 mx-auto" />
               <p className="text-xs font-medium text-neutral-700">
@@ -494,7 +494,7 @@ export function AiProductImporter({
           type="button"
           onClick={handleGenerate}
           disabled={!canGenerate}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed shrink-0"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed shrink-0"
         >
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -507,13 +507,13 @@ export function AiProductImporter({
 
       {/* Penjelasan 1 Kalimat AI + Pratinjau Draft Produk */}
       {aiSummary && (
-        <div className="animate-enter rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 flex items-start justify-between gap-2 text-xs text-amber-950">
+        <div className="animate-enter rounded-xl border border-brand-200/80 bg-brand-50/50 px-3.5 py-2.5 flex items-start justify-between gap-2 text-xs text-brand-950">
           <div className="flex items-start gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0 mt-0.5" />
             <span>{aiSummary}</span>
           </div>
           {engineLabel && (
-            <span className="text-[10px] text-amber-800/80 shrink-0">
+            <span className="text-[10px] text-brand-700/80 shrink-0">
               {engineLabel}
             </span>
           )}
@@ -542,7 +542,7 @@ export function AiProductImporter({
             {drafts.map((item) => (
               <div
                 key={item.tempId}
-                className="rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3.5 space-y-2.5"
+                className="rounded-xl border border-neutral-200/80 bg-[#f7f3ea] p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -552,7 +552,7 @@ export function AiProductImporter({
                       onChange={(e) =>
                         updateDraft(item.tempId, { name: e.target.value })
                       }
-                      className="font-semibold text-sm text-neutral-950 bg-white border border-neutral-200/90 rounded-lg px-2.5 py-1 flex-1 min-w-[140px] focus:outline-none focus:border-amber-700"
+                      className="font-semibold text-sm text-neutral-950 bg-white border border-neutral-200/90 rounded-lg px-2.5 py-1 flex-1 min-w-[140px] focus:outline-none focus:border-brand-600"
                     />
                     {item.existingProductId && (
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-amber-100 text-amber-900 shrink-0">
@@ -668,7 +668,7 @@ export function AiProductImporter({
             <button
               type="button"
               onClick={handleConfirmSave}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
               Simpan {drafts.length} Produk ke Daftar

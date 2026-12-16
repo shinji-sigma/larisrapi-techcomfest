@@ -33,7 +33,7 @@ function CategoryIcon({ category }: { category: AiActionItem["category"] }) {
     case "profit":
       return <Wallet className="h-3.5 w-3.5 text-neutral-700" />;
     case "promo":
-      return <Tag className="h-3.5 w-3.5 text-amber-700" />;
+      return <Tag className="h-3.5 w-3.5 text-brand-700" />;
   }
 }
 
@@ -151,7 +151,7 @@ export function AiAdvisorPanel({
     <section className="no-print rounded-2xl border border-neutral-200/80 bg-white overflow-hidden">
       <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/70">
         <div className="flex items-center gap-2.5">
-          <span className="h-7 w-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
+          <span className="h-7 w-7 rounded-lg bg-brand-50 border border-brand-200/80 text-brand-700 flex items-center justify-center shrink-0">
             <Sparkles className="h-3.5 w-3.5" />
           </span>
           <div>
@@ -174,8 +174,8 @@ export function AiAdvisorPanel({
           disabled={loading || records.length === 0}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
             result && !isStale
-              ? "border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-700"
-              : "bg-amber-700 hover:bg-amber-800 text-white"
+              ? "border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-700"
+              : "bg-brand-700 hover:bg-brand-800 text-white"
           }`}
         >
           {loading ? (
@@ -202,7 +202,7 @@ export function AiAdvisorPanel({
       )}
 
       {!result && !loading && (
-        <div className="px-5 py-4 bg-[#FBFBFD] flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+        <div className="px-5 py-4 bg-[#f7f3ea] flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
           <span>
             Dapatkan 3 langkah operasional besok & draf pesan promo WA siap kirim
             tanpa mengarang angka toko Anda.
@@ -239,7 +239,7 @@ export function AiAdvisorPanel({
             {result.insights.actions.map((action, idx) => (
               <div
                 key={`${action.title}-${idx}`}
-                className="rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3.5 space-y-1.5"
+                className="rounded-xl border border-neutral-200/80 bg-[#f7f3ea] p-3.5 space-y-1.5"
               >
                 <div className="flex items-center gap-1.5">
                   <CategoryIcon category={action.category} />
@@ -255,10 +255,10 @@ export function AiAdvisorPanel({
           </div>
 
           {/* Draf Pesan Promo WA Siap Salin */}
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-2.5">
+          <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-950">
-                <MessageCircle className="h-3.5 w-3.5 text-amber-700" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-950">
+                <MessageCircle className="h-3.5 w-3.5 text-brand-700" />
                 Draf Promo WhatsApp · {result.insights.whatsappPromo.targetProduct}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -266,7 +266,7 @@ export function AiAdvisorPanel({
                   type="button"
                   onClick={handleCopyPromo}
                   aria-live="polite"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-[11px] font-medium text-amber-900 transition-all active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-brand-200 bg-white hover:bg-brand-50 text-[11px] font-medium text-brand-900 transition-all active:scale-95 cursor-pointer"
                 >
                   {copyState === "copied" ? (
                     <>

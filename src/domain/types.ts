@@ -98,6 +98,7 @@ export interface DailyProductStatus {
   wasteRate: number;
   costPerUnitUsed: number | null;
   estimatedWasteCost: number | null;
+  estimatedSharedCost: number | null;
   estimatedRevenue: number | null;
   soldOutBeforeClose: boolean;
   soldOutTime: string | null;
@@ -120,6 +121,9 @@ export interface DailySummary {
   estimatedWasteCostTotal: number | null;
   wasteCostCoveredProducts: number;
   wasteCostMissingProducts: number;
+  estimatedSharedCostTotal: number | null;
+  sharedCostCoveredProducts: number;
+  sharedCostMissingProducts: number;
   perProduct: DailyProductStatus[];
 }
 

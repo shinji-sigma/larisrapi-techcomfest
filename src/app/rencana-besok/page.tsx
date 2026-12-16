@@ -14,6 +14,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { buildProductionPlanCsv } from "@/domain/csv-export";
 import {
   addDays,
@@ -253,7 +254,7 @@ export default function RencanaBesokPage() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/produk"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Tambah Produk
@@ -285,20 +286,20 @@ export default function RencanaBesokPage() {
           </p>
         </div>
 
-        <input
-          type="date"
+        <DatePicker
           value={targetDate}
-          onChange={(e) => {
-            setTargetDate(e.target.value);
+          onChange={(nextDate) => {
+            setTargetDate(nextDate);
             setSavedBanner(null);
           }}
-          className="self-start sm:self-auto rounded-xl border border-neutral-200/80 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-amber-700 tabular cursor-pointer"
+          align="right"
+          className="self-start sm:self-auto"
         />
       </div>
 
       {savedBanner && (
         <div className="animate-enter rounded-xl border border-neutral-200/80 bg-white px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-neutral-900 tabular">
-          <span className="h-5 w-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
+          <span className="h-5 w-5 rounded-full bg-brand-700 text-white flex items-center justify-center shrink-0">
             <Check className="h-3 w-3" />
           </span>
           {savedBanner}
@@ -321,7 +322,7 @@ export default function RencanaBesokPage() {
             <p className="text-xs font-medium text-neutral-500">
               Target Final Anda
             </p>
-            <p className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-amber-700 tabular">
+            <p className="mt-1.5 text-2xl sm:text-3xl font-semibold tracking-tight text-brand-700 tabular">
               {totals.totalPlanned}
               <span className="text-xs font-medium text-neutral-500 ml-1.5">
                 {totals.delta === 0
@@ -347,7 +348,7 @@ export default function RencanaBesokPage() {
           </div>
         </div>
 
-        <div className="no-print border-t border-neutral-200/80 bg-[#FBFBFD] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="no-print border-t border-neutral-200/80 bg-[#f7f3ea] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] text-neutral-500">
             WMA 7 hari · +10–15% saat habis awal · batas perubahan ±25%
           </span>
@@ -381,7 +382,7 @@ export default function RencanaBesokPage() {
             <button
               type="button"
               onClick={handleSavePlans}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
               {hasSavedPlanForDate ? "Perbarui Rencana" : "Simpan Rencana"}
@@ -481,7 +482,7 @@ export default function RencanaBesokPage() {
                       onClick={() =>
                         updatePlannedQty(rec.productId, rec.recommendedQty)
                       }
-                      className="text-[11px] font-medium text-amber-700 hover:text-amber-900 transition-colors cursor-pointer"
+                      className="text-[11px] font-medium text-brand-700 hover:text-brand-900 transition-colors cursor-pointer"
                     >
                       {formatSignedNumber(delta)} · reset
                     </button>
@@ -499,7 +500,7 @@ export default function RencanaBesokPage() {
                     onClick={() =>
                       updatePlannedQty(rec.productId, current.plannedQty - 5)
                     }
-                    className="h-9 px-2.5 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-xs font-medium text-neutral-700 tabular transition-all active:scale-95 cursor-pointer"
+                    className="h-9 px-2.5 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-xs font-medium text-neutral-700 tabular transition-all active:scale-95 cursor-pointer"
                     title="Kurangi 5"
                   >
                     −5
@@ -509,7 +510,7 @@ export default function RencanaBesokPage() {
                     onClick={() =>
                       updatePlannedQty(rec.productId, current.plannedQty - 1)
                     }
-                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-700 transition-all active:scale-95 cursor-pointer"
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-700 transition-all active:scale-95 cursor-pointer"
                     aria-label="Kurangi 1"
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -525,14 +526,14 @@ export default function RencanaBesokPage() {
                         Number(e.target.value) || 0
                       )
                     }
-                    className="h-9 w-full text-center rounded-xl border border-neutral-200/90 bg-white text-base font-semibold text-neutral-950 tabular focus:outline-none focus:border-amber-700 transition-colors"
+                    className="h-9 w-full text-center rounded-xl border border-neutral-200/90 bg-white text-base font-semibold text-neutral-950 tabular focus:outline-none focus:border-brand-600 transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       updatePlannedQty(rec.productId, current.plannedQty + 1)
                     }
-                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-700 transition-all active:scale-95 cursor-pointer"
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-700 transition-all active:scale-95 cursor-pointer"
                     aria-label="Tambah 1"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -542,7 +543,7 @@ export default function RencanaBesokPage() {
                     onClick={() =>
                       updatePlannedQty(rec.productId, current.plannedQty + 5)
                     }
-                    className="h-9 px-2.5 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-xs font-medium text-neutral-700 tabular transition-all active:scale-95 cursor-pointer"
+                    className="h-9 px-2.5 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-xs font-medium text-neutral-700 tabular transition-all active:scale-95 cursor-pointer"
                     title="Tambah 5"
                   >
                     +5
@@ -557,7 +558,7 @@ export default function RencanaBesokPage() {
                       updateUserNote(rec.productId, e.target.value)
                     }
                     placeholder="Catatan penyesuaian..."
-                    className="w-full rounded-lg border border-neutral-200/80 bg-[#FBFBFD] focus:bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+                    className="w-full rounded-lg border border-neutral-200/80 bg-[#f7f3ea] focus:bg-white px-2.5 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
                   />
                 </div>
 

@@ -1,4 +1,5 @@
 import {
+  calculateEstimatedSharedCost,
   calculateEstimatedWasteCost,
   resolveCostPerUnit,
 } from "./stock-calculator";
@@ -76,6 +77,7 @@ export function buildRecordsCsv(
     "Jam Habis",
     "Biaya Per Unit (Rp)",
     "Est. Biaya Terbuang (Rp)",
+    "Est. Biaya Dibagikan (Rp)",
     "Sumber Input",
     "Catatan",
   ]);
@@ -84,6 +86,7 @@ export function buildRecordsCsv(
     const prod = productMap.get(rec.productId);
     const cost = resolveCostPerUnit(rec, prod);
     const wasteCost = calculateEstimatedWasteCost(rec.wastedQty, cost);
+    const sharedCost = calculateEstimatedSharedCost(rec.sharedQty, cost);
     return toCsvLine([
       rec.date,
       prod?.name ?? "Produk Terhapus",
@@ -97,6 +100,7 @@ export function buildRecordsCsv(
       rec.soldOutTime ?? "",
       cost ?? "",
       wasteCost ?? "",
+      sharedCost ?? "",
       rec.sourceType === "natural_language" ? "Bahasa Sehari-hari" : "Manual",
       rec.notes ?? "",
     ]);

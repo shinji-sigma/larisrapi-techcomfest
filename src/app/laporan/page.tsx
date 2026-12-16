@@ -88,7 +88,7 @@ export default function LaporanPage() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/catat"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Catat Harian
@@ -146,7 +146,7 @@ export default function LaporanPage() {
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
             title="Cetak atau simpan sebagai PDF"
           >
             <Printer className="h-3.5 w-3.5" />
@@ -157,7 +157,7 @@ export default function LaporanPage() {
 
       {/* Stat Strip Keuangan & Efisiensi */}
       <section className="rounded-2xl border border-neutral-200/80 bg-white overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-neutral-200/80">
+        <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-x divide-neutral-200/80">
           <div className="p-5">
             <p className="text-xs font-medium text-neutral-500">
               Omzet Estimasi
@@ -242,6 +242,30 @@ export default function LaporanPage() {
 
           <div className="p-5">
             <p className="text-xs font-medium text-neutral-500">
+              Biaya Dibagikan
+            </p>
+            <p
+              className={`mt-2 text-xl sm:text-2xl font-semibold tracking-tight tabular ${
+                report.estimatedSharedCost !== null &&
+                report.estimatedSharedCost > 0
+                  ? "text-amber-700"
+                  : "text-neutral-950"
+              }`}
+            >
+              {report.estimatedSharedCost !== null
+                ? formatRupiah(report.estimatedSharedCost)
+                : "—"}
+            </p>
+            <p className="mt-1 text-[11px] text-neutral-500 tabular">
+              {report.totalShared} unit dibagikan
+              {report.sharedCostMissingProducts > 0
+                ? ` · ${report.sharedCostMissingProducts} tanpa HPP`
+                : ""}
+            </p>
+          </div>
+
+          <div className="p-5">
+            <p className="text-xs font-medium text-neutral-500">
               Efisiensi Jual
             </p>
             <p className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-950 tabular">
@@ -298,7 +322,7 @@ export default function LaporanPage() {
             </span>
             <Link
               href="/rencana-besok"
-              className="no-print inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:text-amber-900"
+              className="no-print inline-flex items-center gap-1 text-[11px] font-medium text-brand-700 hover:text-brand-900"
             >
               Atur target besok
               <ArrowUpRight className="h-3 w-3" />
@@ -331,7 +355,7 @@ export default function LaporanPage() {
       {/* Grafik Tren Omzet & Biaya Terbuang */}
       <section className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6">
         <h2 className="text-sm font-semibold text-neutral-900 mb-4 tabular">
-          Tren Omzet & Biaya Terbuang ({periodDays} Hari)
+          Tren Omzet, Biaya Terbuang & Biaya Dibagikan ({periodDays} Hari)
         </h2>
         <RevenueChart data={report.daily} height={240} />
       </section>
@@ -349,7 +373,7 @@ export default function LaporanPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-neutral-200/80 bg-[#FBFBFD] text-neutral-500">
+            <thead className="border-b border-neutral-200/80 bg-[#f7f3ea] text-neutral-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Produk</th>
                 <th className="px-3 py-3 font-medium text-right">Terjual</th>
@@ -357,6 +381,9 @@ export default function LaporanPage() {
                 <th className="px-3 py-3 font-medium text-right">Terbuang</th>
                 <th className="px-3 py-3 font-medium text-right">
                   Biaya Terbuang
+                </th>
+                <th className="px-3 py-3 font-medium text-right">
+                  Biaya Dibagikan
                 </th>
                 <th className="px-4 py-3 font-medium text-right">
                   Est. Laba Kotor
@@ -392,11 +419,18 @@ export default function LaporanPage() {
                   >
                     {row.wastedQty} ({formatPercent(row.wasteRate)})
                   </td>
-                  <td className="px-3 py-3 text-right tabular text-neutral-600 whitespace-nowrap">
+                  <td className="px-3 py-3 text-right tabular text-rose-700 whitespace-nowrap">
                     {row.wastedQty === 0
                       ? "—"
                       : row.estimatedWasteCost !== null
                         ? formatRupiah(row.estimatedWasteCost)
+                        : "Tanpa HPP"}
+                  </td>
+                  <td className="px-3 py-3 text-right tabular text-amber-700 whitespace-nowrap">
+                    {row.sharedQty === 0
+                      ? "—"
+                      : row.estimatedSharedCost !== null
+                        ? formatRupiah(row.estimatedSharedCost)
                         : "Tanpa HPP"}
                   </td>
                   <td className="px-4 py-3 text-right tabular font-semibold whitespace-nowrap">
@@ -434,22 +468,23 @@ export default function LaporanPage() {
       {/* Catatan Transparansi Akuntansi */}
       <div className="rounded-xl border border-neutral-200/80 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-neutral-500">
         <div className="flex items-start gap-2">
-          <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+          <Info className="h-4 w-4 text-brand-700 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             Laba kotor hanya menjumlahkan produk yang memiliki{" "}
             <strong className="font-medium text-neutral-800">
               harga jual dan HPP
             </strong>
-
             . Laba kotor = omzet − HPP unit terjual; angka &quot;setelah limbah
-            &amp; bonus&quot; juga mengurangi HPP unit yang terbuang dan
-            dibagikan. Keduanya belum dikurangi biaya operasional tetap
+            &amp; bonus&quot; sudah mengurangi HPP unit yang terbuang dan
+            dibagikan. Biaya terbuang (HPP × unit terbuang) dan biaya dibagikan
+            (HPP × unit dibagikan/bonus) ditampilkan terpisah dan tidak dihitung
+            dua kali. Semua angka belum dikurangi biaya operasional tetap
             (listrik, gas, sewa).
           </p>
         </div>
         <Link
           href="/produk"
-          className="no-print inline-flex items-center gap-1 font-medium text-amber-700 hover:text-amber-900 shrink-0"
+          className="no-print inline-flex items-center gap-1 font-medium text-brand-700 hover:text-brand-900 shrink-0"
         >
           Lengkapi HPP
           <ArrowUpRight className="h-3.5 w-3.5" />

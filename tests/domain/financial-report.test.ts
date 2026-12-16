@@ -19,6 +19,7 @@ describe("financial-report deterministik", () => {
     // Lemper tidak punya HPP -> laba kotor WAJIB null (tidak dianggap profit 100%)
     expect(lemper?.estimatedGrossProfit).toBeNull();
     expect(lemper?.estimatedWasteCost).toBeNull();
+    expect(lemper?.estimatedSharedCost).toBeNull();
 
     // Total cakupan laba kotor: 3 produk lengkap (Donat, Risoles, Roti Cokelat), 1 missing (Lemper)
     expect(report.profitCoveredProducts).toBe(3);
@@ -75,5 +76,34 @@ describe("financial-report deterministik", () => {
     expect(report.estimatedGrossProfit! - report.estimatedProfitAfterLoss!).toBe(
       report.estimatedLossCost
     );
+  });
+
+  it("mencatat biaya dibagikan terpisah dari biaya terbuang tanpa double counting", () => {
+    const report = computeFinancialReport(anchor, 7, seed.products, seed.records);
+
+    // Total 7 hari: dihitung manual dari record ber-HPP yang dibagikan
+    let expectedShared = 0;
+    const scoped = seed.records.filter(
+      (r) => r.date >= report.startDate && r.date <= report.endDate
+    );
+    for (const r of scoped) {
+      const p = seed.products.find((x) => x.id === r.productId)!;
+      const cost = r.costPerUnitSnapshot ?? p.costPerUnit;
+      if (cost === null) continue;
+      expectedShared += cost * r.sharedQty;
+    }
+    expect(report.estimatedSharedCost).toBe(expectedShared);
+    expect(report.estimatedSharedCost).toBeGreaterThan(0);
+    expect(report.sharedCostMissingProducts).toBeGreaterThan(0);
+
+    // Biaya dibagikan tidak mengubah laba setelah limbah (sudah termasuk di estimatedLossCost)
+    expect(report.estimatedLossCost).toBeGreaterThanOrEqual(
+      report.estimatedSharedCost!
+    );
+
+    // CSV memuat kolom/ringkasan biaya dibagikan
+    const csv = buildFinancialReportCsv(report);
+    expect(csv).toContain("Biaya dibagikan (Rp)");
+    expect(csv).toContain("Est. Biaya Dibagikan (Rp)");
   });
 });

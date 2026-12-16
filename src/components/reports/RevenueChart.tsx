@@ -35,14 +35,18 @@ export function RevenueChart({ data, height = 240 }: RevenueChartProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-4 text-xs text-neutral-500">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-700" />
+          <span className="h-2 w-2 rounded-full bg-brand-600" />
           Omzet estimasi
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-rose-400" />
           Biaya terbuang
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-amber-400" />
+          Biaya dibagikan
         </span>
       </div>
 
@@ -56,33 +60,37 @@ export function RevenueChart({ data, height = 240 }: RevenueChartProps) {
             <CartesianGrid
               vertical={false}
               strokeDasharray="2 4"
-              stroke="#e5e5e5"
+              stroke="#e6e1d6"
             />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: "#737373" }}
-              axisLine={{ stroke: "#e5e5e5" }}
+              tick={{ fontSize: 11, fill: "#6f7c72" }}
+              axisLine={{ stroke: "#e6e1d6" }}
               tickLine={false}
               minTickGap={20}
               dy={6}
             />
             <YAxis
-              tick={{ fontSize: 11, fill: "#737373" }}
+              tick={{ fontSize: 11, fill: "#6f7c72" }}
               axisLine={false}
               tickLine={false}
               tickFormatter={formatAxisK}
             />
             <Tooltip
-              cursor={{ fill: "rgba(0,0,0,0.03)" }}
+              cursor={{ fill: "rgba(20, 86, 64, 0.05)" }}
               formatter={(value, name) => [
                 formatRupiah(Number(value) || 0),
-                name === "revenue" ? "Omzet estimasi" : "Biaya terbuang",
+                name === "revenue"
+                  ? "Omzet estimasi"
+                  : name === "sharedCost"
+                    ? "Biaya dibagikan"
+                    : "Biaya terbuang",
               ]}
               contentStyle={{
-                backgroundColor: "#ffffff",
-                borderColor: "#e5e5e5",
+                backgroundColor: "#fffdf8",
+                borderColor: "#e5e0d3",
                 borderRadius: "12px",
-                boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+                boxShadow: "0 8px 24px rgba(8, 45, 32, 0.10)",
                 fontSize: "12px",
                 fontVariantNumeric: "tabular-nums",
               }}
@@ -90,13 +98,19 @@ export function RevenueChart({ data, height = 240 }: RevenueChartProps) {
             <Bar
               dataKey="revenue"
               name="revenue"
-              fill="#b45309"
+              fill="#145640"
               radius={[4, 4, 0, 0]}
             />
             <Bar
               dataKey="wasteCost"
               name="wasteCost"
               fill="#fb7185"
+              radius={[4, 4, 0, 0]}
+            />
+            <Bar
+              dataKey="sharedCost"
+              name="sharedCost"
+              fill="#e8a33d"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>

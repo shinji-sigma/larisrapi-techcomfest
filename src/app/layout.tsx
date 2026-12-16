@@ -4,11 +4,12 @@ import { AppStoreProvider } from "@/hooks/useAppStore";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
-  title: "LarisRapi — Asisten Operasional & Analitik UMKM Roti/Jajanan",
-  description:
-    "Asisten operasional UMKM roti dan jajanan harian untuk pencatatan produksi, analisis omzet & laba kotor, pengendalian limbah produksi, dan saran produksi besok secara deterministik.",
+  title: "LarisRapi",
+  description: "Asisten Operasional & Analitik UMKM",
   icons: {
-    icon: "/icon.svg",
+    icon: "/icon.png",
+    apple: "/icon.png",
+    shortcut: "/icon.png",
   },
 };
 

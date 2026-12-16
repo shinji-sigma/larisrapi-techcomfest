@@ -29,6 +29,9 @@ export interface StoreAiContext {
     wasteRate: number;
     wasteRatePct: number;
     estimatedWasteCost: number | null;
+    estimatedSharedCost: number | null;
+    sharedCostCoveredProducts: number;
+    sharedCostMissingProducts: number;
     soldOutProducts: Array<{ name: string; soldOutTime: string | null }>;
   };
   periodReport: {
@@ -45,11 +48,17 @@ export interface StoreAiContext {
     estimatedGrossProfit: number | null;
     /** Omzet − HPP seluruh unit dibuat (sudah memotong limbah & bonus). */
     estimatedProfitAfterLoss: number | null;
+    /** HPP unit terbuang + dibagikan (produk ber-harga & ber-HPP); sudah dipotong dari laba setelah limbah. */
+    estimatedLossCost: number | null;
     profitCoveredProducts: number;
     profitMissingProducts: number;
     estimatedWasteCost: number | null;
     wasteCostCoveredProducts: number;
     wasteCostMissingProducts: number;
+    /** HPP unit dibagikan/bonus, terpisah dari biaya terbuang. */
+    estimatedSharedCost: number | null;
+    sharedCostCoveredProducts: number;
+    sharedCostMissingProducts: number;
     accountingNote: string;
     topSelling: { name: string; soldQty: number; revenue: number | null } | null;
     highestWaste: {
@@ -82,6 +91,7 @@ export interface StoreAiContext {
     soldOutEvents: Array<{ date: string; time: string | null }>;
     estimatedRevenue: number | null;
     estimatedWasteCost: number | null;
+    estimatedSharedCost: number | null;
     estimatedGrossProfit: number | null;
     recommendedTomorrow: number;
     recommendationReason: string;
@@ -170,6 +180,7 @@ export function buildStoreAiContext(
       soldOutEvents: (soldOutByProduct.get(p.id) ?? []).slice(0, 15),
       estimatedRevenue: perf?.estimatedRevenue ?? null,
       estimatedWasteCost: perf?.estimatedWasteCost ?? null,
+      estimatedSharedCost: perf?.estimatedSharedCost ?? null,
       estimatedGrossProfit: perf?.estimatedGrossProfit ?? null,
       recommendedTomorrow,
       recommendationReason: rec?.explanation ?? "",
@@ -182,8 +193,8 @@ export function buildStoreAiContext(
 
   const accountingNote =
     missingCostNames.length > 0
-      ? `Estimasi laba kotor dan biaya terbuang HANYA menghitung produk yang memiliki HPP; belum termasuk ${missingCostNames.join(", ")} karena HPP-nya belum diisi.`
-      : "Seluruh produk aktif telah memiliki HPP sehingga estimasi laba kotor dan biaya terbuang sudah lengkap.";
+      ? `Estimasi laba kotor serta biaya terbuang dan biaya dibagikan HANYA menghitung produk yang memiliki HPP; belum termasuk ${missingCostNames.join(", ")} karena HPP-nya belum diisi.`
+      : "Seluruh produk aktif telah memiliki HPP sehingga estimasi laba kotor serta biaya terbuang dan biaya dibagikan sudah lengkap.";
 
   const recentNotes = records
     .filter((r) => r.notes && r.date >= report.startDate && r.date <= anchorDate)
@@ -212,6 +223,9 @@ export function buildStoreAiContext(
       wasteRate: daily.overallWasteRate,
       wasteRatePct: toPct1(daily.overallWasteRate),
       estimatedWasteCost: daily.estimatedWasteCostTotal,
+      estimatedSharedCost: daily.estimatedSharedCostTotal,
+      sharedCostCoveredProducts: daily.sharedCostCoveredProducts,
+      sharedCostMissingProducts: daily.sharedCostMissingProducts,
       soldOutProducts: daily.perProduct
         .filter((p) => p.soldOutBeforeClose)
         .map((p) => ({ name: p.productName, soldOutTime: p.soldOutTime })),
@@ -229,11 +243,15 @@ export function buildStoreAiContext(
       estimatedRevenue: report.estimatedRevenue,
       estimatedGrossProfit: report.estimatedGrossProfit,
       estimatedProfitAfterLoss: report.estimatedProfitAfterLoss,
+      estimatedLossCost: report.estimatedLossCost,
       profitCoveredProducts: report.profitCoveredProducts,
       profitMissingProducts: report.profitMissingProducts,
       estimatedWasteCost: report.estimatedWasteCost,
       wasteCostCoveredProducts: report.wasteCostCoveredProducts,
       wasteCostMissingProducts: report.wasteCostMissingProducts,
+      estimatedSharedCost: report.estimatedSharedCost,
+      sharedCostCoveredProducts: report.sharedCostCoveredProducts,
+      sharedCostMissingProducts: report.sharedCostMissingProducts,
       accountingNote,
       topSelling: report.topSellingProduct
         ? {
@@ -334,7 +352,7 @@ export function buildDeterministicInsightsFallback(
     actions.push({
       category: "profit",
       title: "Lengkapi data HPP produk",
-      detail: `Ada ${periodReport.profitMissingProducts} produk yang belum memiliki HPP/harga jual lengkap. Lengkapi di menu Produk agar perhitungan laba kotor dan kerugian limbah 100% akurat.`,
+      detail: `Ada ${periodReport.profitMissingProducts} produk yang belum memiliki HPP/harga jual lengkap. Lengkapi di menu Produk agar perhitungan laba kotor, kerugian limbah, dan biaya dibagikan 100% akurat.`,
     });
   }
 
@@ -377,6 +395,12 @@ export function buildDeterministicInsightsFallback(
   }${
     periodReport.estimatedWasteCost !== null
       ? ` dan estimasi kerugian terbuang ${formatRupiah(periodReport.estimatedWasteCost)}`
+      : ""
+  }${
+    periodReport.estimatedSharedCost !== null &&
+    periodReport.estimatedSharedCost > 0 &&
+    periodReport.totalShared > 0
+      ? `, serta estimasi biaya dibagikan ${formatRupiah(periodReport.estimatedSharedCost)}`
       : ""
   }.`;
 

@@ -31,6 +31,7 @@ describe("ai-context deterministik", () => {
     expect(fb.actions).toHaveLength(3);
     expect(fb.whatsappPromo.targetProduct).toBe("Roti Cokelat");
     expect(fb.whatsappPromo.message).toContain("Roti Cokelat");
+    expect(fb.summary).toContain("biaya dibagikan");
   });
 
   it("menyertakan producedQty, sharedQty, persentase, dan accountingNote per produk", () => {
@@ -41,7 +42,11 @@ describe("ai-context deterministik", () => {
     expect(donat?.sharedQty).toBe(18);
     expect(donat?.wastedQty).toBe(20);
     expect(donat?.estimatedRevenue).toBe(1210000);
+    expect(donat?.estimatedSharedCost).toBe(45000);
+    expect(ctx.todaySummary.estimatedSharedCost).toBe(18400);
+    expect(ctx.periodReport.estimatedSharedCost).not.toBeNull();
     expect(ctx.periodReport.accountingNote).toContain("Lemper Ayam");
+    expect(ctx.periodReport.accountingNote).toContain("biaya dibagikan");
     expect(ctx.periodReport.sellThroughPct).toBeCloseTo(86.7, 1);
   });
 

@@ -48,9 +48,13 @@ describe("validation deterministik", () => {
       seed.records
     );
     expect(hasBlockingErrors(validated)).toBe(true);
-    expect(
-      validated[0].issues.some((i) => i.code === "OUTFLOW_EXCEEDS_PRODUCED")
-    ).toBe(true);
+    const issue = validated[0].issues.find(
+      (i) => i.code === "OUTFLOW_EXCEEDS_PRODUCED"
+    );
+    expect(issue).toBeDefined();
+    expect(issue?.message).toBe(
+      "Melebihi jumlah dibuat. Kurangi angka keluar atau perbaiki jumlah dibuat."
+    );
   });
 
   it("memblokir angka negatif atau desimal", () => {

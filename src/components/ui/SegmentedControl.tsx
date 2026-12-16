@@ -32,13 +32,13 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       role="tablist"
-      className={`relative inline-grid rounded-xl bg-neutral-100/90 p-1 border border-neutral-200/70 select-none ${className}`}
+      className={`relative inline-grid rounded-xl bg-brand-50/60 p-1 border border-brand-200/60 select-none ${className}`}
       style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
     >
       {/* Indikator geser halus */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[9px] bg-white border border-neutral-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[9px] bg-white border border-brand-200/70 shadow-[0_1px_2px_rgba(11,74,55,0.06)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{
           width: `calc((100% - 8px) / ${count})`,
           transform: `translateX(${activeIndex * 100}%)`,
@@ -58,8 +58,8 @@ export function SegmentedControl<T extends string>({
               size === "sm" ? "px-3 py-1 text-xs" : "px-4 py-1.5 text-sm"
             } ${
               isActive
-                ? "text-neutral-900"
-                : "text-neutral-500 hover:text-neutral-800"
+                ? "text-brand-900"
+                : "text-neutral-500 hover:text-brand-900"
             }`}
           >
             {option.icon}

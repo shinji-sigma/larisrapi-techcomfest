@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { DraftReviewCard } from "@/components/entry/DraftReviewCard";
 import { VoiceInputButton } from "@/components/entry/VoiceInputButton";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatDateId } from "@/domain/formatting";
 import {
@@ -346,11 +347,11 @@ function CatatPageContent() {
           </p>
         </div>
 
-        <input
-          type="date"
+        <DatePicker
           value={selectedDate}
-          onChange={(e) => handleDateChange(e.target.value)}
-          className="self-start sm:self-auto rounded-xl border border-neutral-200/80 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-amber-700 tabular cursor-pointer"
+          onChange={handleDateChange}
+          align="right"
+          className="self-start sm:self-auto"
         />
       </div>
 
@@ -369,7 +370,7 @@ function CatatPageContent() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/produk"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Tambah Produk
@@ -390,7 +391,7 @@ function CatatPageContent() {
       {savedSummary && (
         <div className="animate-enter rounded-2xl border border-neutral-200/80 bg-white px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm text-neutral-900">
-            <span className="h-6 w-6 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
+            <span className="h-6 w-6 rounded-full bg-brand-700 text-white flex items-center justify-center shrink-0">
               <Check className="h-3.5 w-3.5" />
             </span>
             <span className="tabular">
@@ -407,7 +408,7 @@ function CatatPageContent() {
             </Link>
             <Link
               href="/rencana-besok"
-              className="inline-flex items-center gap-1 text-amber-700 hover:text-amber-800"
+              className="inline-flex items-center gap-1 text-brand-700 hover:text-brand-900"
             >
               Rencana besok
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -446,7 +447,7 @@ function CatatPageContent() {
                     setNlInput(preset.text);
                     voiceBaseRef.current = preset.text;
                   }}
-                  className="text-[11px] px-2.5 py-1 rounded-lg border border-neutral-200/80 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 font-medium transition-all active:scale-95 cursor-pointer"
+                  className="text-[11px] px-2.5 py-1 rounded-lg border border-neutral-200/80 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-600 hover:text-neutral-950 font-medium transition-all active:scale-95 cursor-pointer"
                 >
                   {preset.label}
                 </button>
@@ -466,13 +467,13 @@ function CatatPageContent() {
                 voiceBaseRef.current = e.target.value;
               }}
               placeholder="Contoh: Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang"
-              className="w-full rounded-xl border border-neutral-200/90 bg-[#FBFBFD] px-4 py-3 text-sm leading-relaxed text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-amber-700 transition-colors"
+              className="w-full rounded-xl border border-neutral-200/90 bg-[#f7f3ea] px-4 py-3 text-sm leading-relaxed text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-brand-600 transition-colors"
             />
 
             {/* Petunjuk untuk cerita panjang / satuan kompleks */}
             {needsAiStoryParsing && !isAlreadyParsed && (
-              <div className="animate-enter rounded-xl border border-amber-200/70 bg-amber-50/40 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-950">
-                <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              <div className="animate-enter rounded-xl border border-brand-200/70 bg-brand-50/40 px-3.5 py-2.5 flex items-center gap-2 text-xs text-brand-950">
+                <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                 <span>
                   Teks cerita / pengecualian terdeteksi — klik{" "}
                   <strong>&ldquo;Periksa Draft&rdquo;</strong> agar AI
@@ -483,7 +484,7 @@ function CatatPageContent() {
 
             {/* Pratinjau Parsing Real-time */}
             {livePreviewDrafts.length > 0 && (
-              <div className="animate-enter rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3.5 space-y-2">
+              <div className="animate-enter rounded-xl border border-neutral-200/80 bg-[#f7f3ea] p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-[11px] font-medium text-neutral-500">
                   <span>
                     Pratinjau cepat ({livePreviewDrafts.length} baris)
@@ -592,7 +593,7 @@ function CatatPageContent() {
                 type="button"
                 onClick={handleParseNaturalLanguage}
                 disabled={!nlInput.trim() || parsing}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ml-auto"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed ml-auto"
               >
                 {parsing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {parsing ? "Mengekstrak..." : "Periksa Draft"}
@@ -611,7 +612,7 @@ function CatatPageContent() {
                 key={p.id}
                 type="button"
                 onClick={() => handleAddManualRow(p.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-xs font-medium text-neutral-800 transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-xs font-medium text-neutral-800 transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5 text-neutral-400" />
                 {p.name}
@@ -620,7 +621,7 @@ function CatatPageContent() {
             <button
               type="button"
               onClick={handleLoadAllActiveManual}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
             >
               Muat Semua ({activeProducts.length})
             </button>
@@ -644,12 +645,12 @@ function CatatPageContent() {
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${
                   parseMeta.mode === "ai-hybrid"
-                    ? "bg-amber-50 text-amber-800 border border-amber-200/80"
+                    ? "bg-brand-50 text-brand-800 border border-brand-200/80"
                     : "bg-neutral-100 text-neutral-600"
                 }`}
               >
                 {parseMeta.mode === "ai-hybrid" && (
-                  <Sparkles className="h-3 w-3 text-amber-600" />
+                  <Sparkles className="h-3 w-3 text-brand-600" />
                 )}
                 {parseMeta.mode === "ai-hybrid"
                   ? `Ekstraksi ${parseMeta.engine} · Validasi deterministik`
@@ -672,8 +673,8 @@ function CatatPageContent() {
         </div>
 
         {parseMeta?.aiSummary && (
-          <div className="animate-enter rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
-            <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="animate-enter rounded-xl border border-brand-200/80 bg-brand-50/50 px-3.5 py-2.5 flex items-start gap-2 text-xs text-brand-950">
+            <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0 mt-0.5" />
             <span>{parseMeta.aiSummary}</span>
           </div>
         )}
@@ -713,7 +714,7 @@ function CatatPageContent() {
                     type="checkbox"
                     checked={confirmWarnings}
                     onChange={(e) => setConfirmWarnings(e.target.checked)}
-                    className="h-3.5 w-3.5 mt-0.5 rounded accent-amber-700"
+                    className="h-3.5 w-3.5 mt-0.5 rounded accent-brand-700"
                   />
                   <span>
                     Konfirmasi peringatan di atas dan tetap simpan catatan.
@@ -738,7 +739,7 @@ function CatatPageContent() {
                   type="button"
                   onClick={handleSaveAll}
                   disabled={!canSave}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-neutral-200 disabled:text-neutral-400 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer disabled:cursor-not-allowed"
                 >
                   <Check className="h-3.5 w-3.5" />
                   Simpan {drafts.length} Catatan

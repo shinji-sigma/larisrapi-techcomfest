@@ -1,6 +1,7 @@
 import { addDays } from "./formatting";
 import {
   calculateEstimatedRevenue,
+  calculateEstimatedSharedCost,
   calculateEstimatedWasteCost,
   calculateSellThroughRate,
   calculateWasteRate,
@@ -40,6 +41,9 @@ export function computeDailySummary(
   let wasteCostAccumulator = 0;
   let wasteCostCoveredProducts = 0;
   let wasteCostMissingProducts = 0;
+  let sharedCostAccumulator = 0;
+  let sharedCostCoveredProducts = 0;
+  let sharedCostMissingProducts = 0;
   let hasAnyProductWithCost = false;
 
   for (const productId of includedIds) {
@@ -57,6 +61,9 @@ export function computeDailySummary(
       : (product?.costPerUnit ?? null);
     const estimatedWasteCost = record
       ? calculateEstimatedWasteCost(wastedQty, costPerUnitUsed)
+      : null;
+    const estimatedSharedCost = record
+      ? calculateEstimatedSharedCost(sharedQty, costPerUnitUsed)
       : null;
     const estimatedRevenue = record
       ? calculateEstimatedRevenue(soldQty, product?.sellingPrice ?? null)
@@ -82,6 +89,14 @@ export function computeDailySummary(
           wasteCostMissingProducts += 1;
         }
       }
+      if (sharedQty > 0) {
+        if (estimatedSharedCost !== null) {
+          sharedCostAccumulator += estimatedSharedCost;
+          sharedCostCoveredProducts += 1;
+        } else {
+          sharedCostMissingProducts += 1;
+        }
+      }
     }
 
     perProduct.push({
@@ -99,6 +114,7 @@ export function computeDailySummary(
       wasteRate: calculateWasteRate(producedQty, wastedQty),
       costPerUnitUsed,
       estimatedWasteCost,
+      estimatedSharedCost,
       estimatedRevenue,
       soldOutBeforeClose: record?.soldOutBeforeClose ?? false,
       soldOutTime: record?.soldOutTime ?? null,
@@ -127,6 +143,14 @@ export function computeDailySummary(
     estimatedWasteCostTotal = 0;
   }
 
+  // Aturan cakupan sama dengan biaya terbuang: null bila semua unit dibagikan tidak punya HPP.
+  let estimatedSharedCostTotal: number | null = null;
+  if (sharedCostCoveredProducts > 0) {
+    estimatedSharedCostTotal = sharedCostAccumulator;
+  } else if (totalShared === 0 && hasAnyProductWithCost) {
+    estimatedSharedCostTotal = 0;
+  }
+
   return {
     date,
     recordedProductCount: recordsOnDate.length,
@@ -142,6 +166,9 @@ export function computeDailySummary(
     estimatedWasteCostTotal,
     wasteCostCoveredProducts,
     wasteCostMissingProducts,
+    estimatedSharedCostTotal,
+    sharedCostCoveredProducts,
+    sharedCostMissingProducts,
     perProduct,
   };
 }

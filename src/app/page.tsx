@@ -14,6 +14,7 @@ import {
 import { AiAdvisorPanel } from "@/components/ai/AiAdvisorPanel";
 import { TrendChart } from "@/components/charts/LazyCharts";
 import { CompositionBar } from "@/components/ui/CompositionBar";
+import { DatePicker } from "@/components/ui/DatePicker";
 import {
   computeDailySummary,
   computeMultiDayTrend,
@@ -124,7 +125,7 @@ function DashboardContent() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/produk"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
             >
               <Plus className="h-3.5 w-3.5" />
               Tambah Produk Pertama
@@ -132,7 +133,7 @@ function DashboardContent() {
             <button
               type="button"
               onClick={resetToDemo}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-800 text-xs font-medium transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-800 text-xs font-medium transition-all active:scale-95 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-600" />
               Muat Simulasi 7 Hari
@@ -195,11 +196,10 @@ function DashboardContent() {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <input
-              type="date"
+            <DatePicker
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="px-2 py-1 text-xs font-medium text-neutral-800 bg-transparent focus:outline-none tabular cursor-pointer"
+              onChange={setSelectedDate}
+              variant="inline"
             />
             <button
               type="button"
@@ -213,7 +213,7 @@ function DashboardContent() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(today)}
-                className="ml-0.5 mr-0.5 px-2 py-1 rounded-lg text-[11px] font-medium text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
+                className="ml-0.5 mr-0.5 px-2 py-1 rounded-lg text-[11px] font-medium text-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
               >
                 Hari ini
               </button>
@@ -222,7 +222,7 @@ function DashboardContent() {
 
           <Link
             href={`/catat?date=${selectedDate}`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95"
           >
             <Plus className="h-3.5 w-3.5" />
             Catat Harian
@@ -276,13 +276,26 @@ function DashboardContent() {
           <div className="p-5">
             <p className="text-xs font-medium text-neutral-500">Dibagikan</p>
             <div className="mt-2 flex items-baseline gap-1.5 tabular">
-              <span className="text-3xl font-semibold tracking-tight text-neutral-950">
+              <span className="text-3xl font-semibold tracking-tight text-amber-700">
                 {summary.totalShared}
               </span>
               <span className="text-xs text-neutral-400">unit</span>
             </div>
-            <p className="mt-1 text-xs text-neutral-500">
-              Bonus & konsumsi
+            <p className="mt-1 text-xs text-neutral-500 tabular">
+              {summary.totalShared > 0 ? (
+                summary.estimatedSharedCostTotal !== null ? (
+                  <>
+                    Est. biaya {formatRupiah(summary.estimatedSharedCostTotal)}
+                    {summary.sharedCostMissingProducts > 0
+                      ? ` · ${summary.sharedCostMissingProducts} tanpa HPP`
+                      : ""}
+                  </>
+                ) : (
+                  "Biaya dibagikan butuh HPP"
+                )
+              ) : (
+                "Bonus & konsumsi"
+              )}
             </p>
           </div>
 
@@ -329,7 +342,7 @@ function DashboardContent() {
                 <p className="mt-1 text-xs text-neutral-500">
                   <Link
                     href="/produk"
-                    className="text-amber-700 hover:underline font-medium"
+                    className="text-brand-700 hover:underline font-medium"
                   >
                     Isi biaya/unit →
                   </Link>
@@ -348,7 +361,7 @@ function DashboardContent() {
           </h2>
           <Link
             href="/rencana-besok"
-            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-amber-700 transition-colors"
+            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-brand-700 transition-colors"
           >
             Rencana besok
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -392,16 +405,29 @@ function DashboardContent() {
                     remainingQty={item.remainingQty}
                     unit={item.unit}
                     estimatedWasteCost={item.estimatedWasteCost}
+                    estimatedSharedCost={item.estimatedSharedCost}
                   />
 
-                  {(item.wastedQty > 0 || item.notes) && (
+                  {(item.wastedQty > 0 ||
+                    item.sharedQty > 0 ||
+                    item.notes) && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-neutral-500 tabular">
                       {item.wastedQty > 0 && (
                         <span>
                           Biaya terbuang:{" "}
-                          <strong className="font-medium text-neutral-700">
+                          <strong className="font-medium text-rose-700">
                             {item.estimatedWasteCost !== null
                               ? formatRupiah(item.estimatedWasteCost)
+                              : "HPP belum diisi"}
+                          </strong>
+                        </span>
+                      )}
+                      {item.sharedQty > 0 && (
+                        <span>
+                          Biaya dibagikan:{" "}
+                          <strong className="font-medium text-amber-700">
+                            {item.estimatedSharedCost !== null
+                              ? formatRupiah(item.estimatedSharedCost)
                               : "HPP belum diisi"}
                           </strong>
                         </span>
@@ -440,7 +466,7 @@ function DashboardContent() {
           </h2>
           <Link
             href="/riwayat"
-            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-amber-700 transition-colors"
+            className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 hover:text-brand-700 transition-colors"
           >
             Riwayat lengkap
             <ArrowUpRight className="h-3.5 w-3.5" />

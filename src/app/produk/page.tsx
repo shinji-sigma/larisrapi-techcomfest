@@ -172,7 +172,7 @@ export default function ProdukPage() {
 
       {savedNotice && (
         <div className="animate-enter rounded-xl border border-neutral-200/80 bg-white px-4 py-3 flex items-center gap-2 text-xs font-medium text-neutral-900">
-          <span className="h-5 w-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
+          <span className="h-5 w-5 rounded-full bg-brand-700 text-white flex items-center justify-center shrink-0">
             <Check className="h-3 w-3" />
           </span>
           {savedNotice}
@@ -222,7 +222,7 @@ export default function ProdukPage() {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Donat Gula"
-              className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+              className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
             />
           </div>
 
@@ -237,7 +237,7 @@ export default function ProdukPage() {
                 setForm({ ...form, aliasesText: e.target.value })
               }
               placeholder="donat, donat kampung"
-              className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+              className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
             />
           </div>
 
@@ -251,7 +251,7 @@ export default function ProdukPage() {
                 value={form.unit}
                 onChange={(e) => setForm({ ...form, unit: e.target.value })}
                 placeholder="pcs"
-                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 focus:outline-none focus:border-amber-700 transition-colors"
+                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm text-neutral-950 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>
 
@@ -267,7 +267,7 @@ export default function ProdukPage() {
                 onChange={(e) =>
                   setForm({ ...form, defaultBatchQtyText: e.target.value })
                 }
-                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 focus:outline-none focus:border-amber-700 transition-colors"
+                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>
           </div>
@@ -286,7 +286,7 @@ export default function ProdukPage() {
                   setForm({ ...form, costPerUnitText: e.target.value })
                 }
                 placeholder="—"
-                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>
 
@@ -303,7 +303,7 @@ export default function ProdukPage() {
                   setForm({ ...form, sellingPriceText: e.target.value })
                 }
                 placeholder="—"
-                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-amber-700 transition-colors"
+                className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>
           </div>
@@ -313,14 +313,14 @@ export default function ProdukPage() {
               type="checkbox"
               checked={form.isActive}
               onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              className="h-3.5 w-3.5 rounded accent-amber-700"
+              className="h-3.5 w-3.5 rounded accent-brand-700"
             />
             Aktif dijual harian
           </label>
 
           <button
             type="submit"
-            className="w-full py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+            className="w-full py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
           >
             {form.id ? "Simpan Perubahan" : "Tambah Produk"}
           </button>
@@ -340,7 +340,7 @@ export default function ProdukPage() {
               <button
                 type="button"
                 onClick={resetToDemo}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-800 text-xs font-medium transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200/90 bg-[#f7f3ea] hover:bg-neutral-100 text-neutral-800 text-xs font-medium transition-all active:scale-95 cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-600" />
                 Muat Simulasi 7 Hari
