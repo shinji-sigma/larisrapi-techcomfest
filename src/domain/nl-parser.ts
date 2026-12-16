@@ -29,6 +29,56 @@ interface ProductMatchResult {
   detectedName: string;
 }
 
+/** Kata rasa/isi yang menandai varian lain bila menempel setelah nama produk. */
+const VARIANT_FLAVOR_WORDS = new Set([
+  "keju", "coklat", "cokelat", "pandan", "srikaya", "kacang", "stroberi",
+  "strawberry", "blueberry", "moka", "mocca", "vanila", "vanilla", "durian",
+  "pisang", "ayam", "sapi", "daging", "sosis", "tuna", "abon", "susu", "gula",
+  "meses", "matcha", "ubi", "talas", "nanas", "kelapa", "jagung", "telur",
+  "mayo", "pedas", "tiramisu", "karamel", "red", "green",
+]);
+
+/** Kata benda makanan yang menandai produk lain bila mendahului alias pendek. */
+const VARIANT_FOOD_NOUNS = new Set([
+  "puding", "kue", "roti", "donat", "bolu", "risol", "risoles", "lemper",
+  "pastel", "martabak", "bakpao", "onde", "klepon", "brownies", "cake", "pie",
+  "croissant", "es", "kopi", "teh", "susu", "bubur", "serabi", "cireng",
+]);
+
+/**
+ * Deteksi varian: alias pendek "donat" di dalam "donat keju", atau "coklat"
+ * di dalam "puding coklat", bukan produk yang sama. Kembalikan nama varian
+ * bila frasa gabungannya bukan nama/alias produk tersebut.
+ */
+function detectVariantName(
+  normalized: string,
+  term: string,
+  product: Product
+): string | null {
+  const known = new Set(
+    [product.name, ...product.aliases].map((t) => normalizeText(t))
+  );
+  const after = normalized.match(
+    new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}\\s+([a-z]+)`, "i")
+  );
+  if (after?.[1] && VARIANT_FLAVOR_WORDS.has(after[1])) {
+    const phrase = `${term} ${after[1]}`;
+    if (!known.has(phrase) && !normalizeText(product.name).startsWith(phrase)) {
+      return phrase;
+    }
+  }
+  const before = normalized.match(
+    new RegExp(`([a-z]+)\\s+${escapeRegExp(term)}(?:$|[^a-z0-9])`, "i")
+  );
+  if (before?.[1] && VARIANT_FOOD_NOUNS.has(before[1])) {
+    const phrase = `${before[1]} ${term}`;
+    if (!known.has(phrase) && !normalizeText(product.name).endsWith(phrase)) {
+      return phrase;
+    }
+  }
+  return null;
+}
+
 function matchProductInSegment(
   segment: string,
   products: Product[]
@@ -51,6 +101,14 @@ function matchProductInSegment(
   for (const candidate of candidates) {
     const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(candidate.term)}($|[^a-z0-9])`, "i");
     if (pattern.test(normalized)) {
+      const variant = detectVariantName(
+        normalized,
+        candidate.term,
+        candidate.product
+      );
+      if (variant) {
+        return { product: null, matchedTerm: "", detectedName: variant };
+      }
       return {
         product: candidate.product,
         matchedTerm: candidate.term,
@@ -249,8 +307,15 @@ function extractProducedQty(
     "stok",
     "siapkan",
   ];
-  const direct = extractMetric(text, producedKeywords);
+  // "5 buat tetangga" berarti dibagikan, bukan diproduksi — abaikan frasa itu
+  // saat mencari angka produksi.
+  const producedText = text.replace(
+    /\b\d+(?:[.,]\d+)?\s*(?:pcs|buah|biji|potong)?\s*(?:buat|untuk)\s+(?:tetangga|keluarga|anak|saudara|teman|karyawan|pegawai|tester|sedekah)\b/gi,
+    " "
+  );
+  const direct = extractMetric(producedText, producedKeywords);
   if (direct !== null) return direct;
+  text = producedText;
 
   // 2. Cek pola "buat [nama produk] 40" atau "[nama produk] 40" di awal klausa
   if (matchedProductTerm) {
@@ -276,7 +341,37 @@ export function splitNaturalLanguageInput(rawInput: string): string[] {
   return rawInput
     .split(/[\n;]+/)
     .map((line) => line.replace(/^[-*•\d.)]+\s*/, "").trim())
+    // Pisah per kalimat: titik/tanda seru/tanya yang diikuti spasi. Angka
+    // seperti "1.000", "10,5" atau "Rp 2.500" tidak terpotong (tanpa spasi).
+    .flatMap((line) => line.split(/[.!?]+\s+(?=\S)/))
+    .map((part) => part.replace(/[.!?]+$/, "").trim())
     .filter((line) => line.length > 0);
+}
+
+/** Pola kalimat global "semua terjual habis" (tanpa menyebut produk). */
+const ALL_PRODUCTS_SOLD_OUT_PATTERN =
+  /\b(?:semua(?:\s+(?:barang|produk|dagangan|roti|jajanan))?\s+(?:terjual\s+habis|habis\s+terjual|laku\s+habis|habis\s+semua|ludes|habis)|(?:terjual\s+habis|habis\s+terjual|habis|ludes|laku)\s+semua)\b/i;
+
+/**
+ * Pecah input menjadi potongan per produk. Kalimat lanjutan yang tidak
+ * menyebut produk (mis. "Buat 40 donat. Terjual 31.") digabung ke kalimat
+ * sebelumnya agar angkanya tidak hilang.
+ */
+function segmentInputByProduct(rawInput: string, products: Product[]): string[] {
+  const segments: string[] = [];
+  for (const sentence of splitNaturalLanguageInput(rawInput)) {
+    const { cleanedSegment } = extractTime(sentence);
+    const working = normalizeUnitsInText(normalizeText(cleanedSegment));
+    const match = matchProductInSegment(working, products);
+    const mentionsProduct = match.product !== null || match.detectedName !== "";
+    const isGlobal = ALL_PRODUCTS_SOLD_OUT_PATTERN.test(working);
+    if (!mentionsProduct && !isGlobal && segments.length > 0) {
+      segments[segments.length - 1] += `, ${sentence}`;
+    } else {
+      segments.push(sentence);
+    }
+  }
+  return segments;
 }
 
 export function parseNaturalLanguageToDrafts(
@@ -285,7 +380,7 @@ export function parseNaturalLanguageToDrafts(
   products: Product[],
   existingRecords: DailyRecord[]
 ): DraftRecordItem[] {
-  const segments = splitNaturalLanguageInput(rawInput);
+  const segments = segmentInputByProduct(rawInput, products);
   if (segments.length === 0) return [];
 
   const drafts: DraftRecordItem[] = [];
@@ -298,10 +393,7 @@ export function parseNaturalLanguageToDrafts(
 
     // Tangani kalimat global seperti "semua terjual habis", "semua barang ludes", "habis semua hari ini"
     const isAllProductsSoldOut =
-      !productMatch.product &&
-      /\b(?:semua(?:\s+(?:barang|produk|dagangan|roti|jajanan))?\s+(?:terjual\s+habis|habis\s+terjual|laku\s+habis|habis\s+semua|ludes|habis)|(?:terjual\s+habis|habis\s+terjual|habis|ludes|laku)\s+semua)\b/i.test(
-        working
-      );
+      !productMatch.product && ALL_PRODUCTS_SOLD_OUT_PATTERN.test(working);
 
     if (isAllProductsSoldOut && activeProducts.length > 0) {
       activeProducts.forEach((prod, pIdx) => {
@@ -344,19 +436,22 @@ export function parseNaturalLanguageToDrafts(
 
     // Resolusi frasa deterministik "sisanya ..."
     const remainderWasted =
-      /\b(?:sisanya|sisa)\s+(?:dibuang|terbuang|buang|basi|rusak)\b/i.test(
+      /\b(?:sisanya|sisa)(?:\s+[a-z]+){0,3}?\s+(?:dibuang|terbuang|buang|basi|rusak)\b/i.test(
         working
       );
     const remainderShared =
-      /\b(?:sisanya|sisa)\s+(?:dibagikan|bagikan|bagi|dikasih|kasih|dimakan|sedekah)\b/i.test(
+      /\b(?:sisanya|sisa)(?:\s+[a-z]+){0,3}?\s+(?:dibagikan|bagikan|bagi|dikasih|kasih|dimakan|sedekah)\b/i.test(
         working
       );
     const remainderSold =
-      /\b(?:sisanya|sisa)\s+(?:terjual|laku|habis)\b/i.test(working);
+      /\b(?:sisanya|sisa)(?:\s+[a-z]+){0,3}?\s+(?:terjual|laku|habis)\b/i.test(working);
     const allSold =
       /\b(?:habis semua|laku semua|ludes|terjual semua|terjual habis|habis terjual)\b/i.test(
         working
-      );
+      ) ||
+      // "Risol 30 habis (jam 2)" — habis tanpa kata sisa/negasi berarti terjual habis
+      (/\bhabis\b/i.test(working) &&
+        !/\b(?:sisa|sisanya|tidak|tak|belum|gak|nggak|enggak|ga)\b/i.test(working));
 
     // Jika 1 produk disebut "terjual habis" tanpa angka buat, pakai acuan produk
     if (producedQty === null && allSold && productMatch.product) {
@@ -403,6 +498,20 @@ export function parseNaturalLanguageToDrafts(
         wastedQty = 0;
         inferredFields.push("wastedQty");
       }
+    }
+
+    // Kalimat tanpa produk dan tanpa angka apa pun (mis. "Hari ini ramai
+    // banget") bukan catatan stok — jangan jadikan draft kosong.
+    if (
+      !productMatch.product &&
+      !productMatch.detectedName &&
+      producedQty === null &&
+      soldQty === null &&
+      sharedQty === null &&
+      wastedQty === null &&
+      soldOutTime === null
+    ) {
+      return;
     }
 
     let notes: string | null = null;
