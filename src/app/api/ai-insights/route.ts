@@ -27,8 +27,7 @@ const InsightsResponseSchema = z.object({
         category: z.enum(["waste", "stockout", "profit", "promo"]),
       })
     )
-    .min(1)
-    .max(3),
+    .min(1),
   whatsappPromo: z.object({
     targetProduct: z.string().min(1),
     message: z.string().min(1),
@@ -107,7 +106,7 @@ export async function POST(request: Request) {
           userPrompt,
           responseSchema: GEMINI_INSIGHTS_SCHEMA,
           temperature: 0.35,
-          timeoutMs: 13000,
+          timeoutMs: 20000,
         });
 
         const validated = InsightsResponseSchema.safeParse(rawAi);
@@ -118,12 +117,17 @@ export async function POST(request: Request) {
         return NextResponse.json({
           engine: model,
           mode: "ai-gemini",
-          insights: validated.data,
+          insights: {
+            ...validated.data,
+            actions: validated.data.actions.slice(0, 3),
+          },
         });
-      } catch {
+      } catch (err) {
         return NextResponse.json({
           engine: "deterministic-advisor",
           mode: "deterministic-fallback",
+          fallbackReason:
+            err instanceof Error ? err.message : "Gagal menghubungi Gemini",
           insights: buildDeterministicInsightsFallback(context),
         });
       }
