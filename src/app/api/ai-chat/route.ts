@@ -13,6 +13,7 @@ import {
   parseJsonBody,
 } from "@/server/gemini";
 import { takeAiQuota } from "@/server/rate-limit";
+import { answerQuestionFromContext } from "@/domain/ai-chat-fallback";
 import { collectKnownAmounts, guardAiText } from "@/domain/ai-answer-guard";
 
 const ChatRequestSchema = z.object({
@@ -114,6 +115,23 @@ export async function POST(request: Request) {
         fallbackReason,
         reply:
           "Data toko Anda masih kosong. Tambahkan produk pertama di menu Produk atau klik tombol 'Muat Demo' di kanan atas agar saya bisa membantu menganalisis omzet, limbah, dan target produksi besok.",
+      });
+    }
+
+    // Jawab pertanyaan terakhir langsung dari data bila maksudnya dikenali.
+    const lastQuestion =
+      [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const directAnswer = answerQuestionFromContext(
+      lastQuestion,
+      context,
+      products
+    );
+    if (directAnswer) {
+      return NextResponse.json({
+        engine: "deterministic-fallback",
+        mode: cfg ? "local-fallback" : "local-only",
+        fallbackReason,
+        reply: directAnswer,
       });
     }
 
