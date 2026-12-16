@@ -75,7 +75,7 @@ Disarankan menjalankan `npm run start` di balik **PM2** (`pm2 start npm --name l
 ## Pengujian & Verifikasi
 
 ```bash
-npm test          # 95 unit test: parser, validasi, laporan, pengaman jawaban AI, rate limit (Vitest)
+npm test          # 99 unit test: parser, validasi, laporan, pengaman jawaban AI, rate limit (Vitest)
 npm run typecheck # Pengecekan tipe TypeScript
 npm run build     # Build produksi Next.js
 ```

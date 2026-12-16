@@ -94,6 +94,12 @@ function buildValidationErrorSummary(
   if (unbalanced.length > 0) {
     return `Angka ${unbalanced.map(nameOf).join(", ")} tidak seimbang (jumlah keluar melebihi jumlah dibuat) — periksa dan perbaiki sebelum menyimpan.`;
   }
+  const allZero = drafts.filter((d) =>
+    d.issues.some((i) => i.code === "ALL_ZERO")
+  );
+  if (allZero.length > 0) {
+    return `Semua angka ${allZero.map(nameOf).join(", ")} bernilai 0, jadi tidak ada yang dicatat — isi jumlahnya atau hapus baris itu.`;
+  }
   return null;
 }
 
