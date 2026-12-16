@@ -13,6 +13,26 @@ import {
   parseJsonBody,
 } from "@/server/gemini";
 import { takeAiQuota } from "@/server/rate-limit";
+import { collectKnownAmounts, guardAiText } from "@/domain/ai-answer-guard";
+
+/** Terapkan pengaman angka & istilah ke seluruh teks hasil analisis AI. */
+function guardInsights<T extends AiInsightsPayload>(insights: T, known: number[]): T {
+  const fix = (text: string) => guardAiText(text, known);
+  return {
+    ...insights,
+    headline: fix(insights.headline),
+    summary: fix(insights.summary),
+    actions: insights.actions.map((action) => ({
+      ...action,
+      title: fix(action.title),
+      detail: fix(action.detail),
+    })),
+    whatsappPromo: {
+      ...insights.whatsappPromo,
+      message: fix(insights.whatsappPromo.message),
+    },
+  };
+}
 
 const InsightsRequestSchema = z.object({
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -134,10 +154,13 @@ export async function POST(request: Request) {
           engine: model,
           mode: "ai-gemini",
           fallbackReason: null,
-          insights: {
-            ...validated.data,
-            actions: validated.data.actions.slice(0, 3),
-          },
+          insights: guardInsights(
+            {
+              ...validated.data,
+              actions: validated.data.actions.slice(0, 3),
+            },
+            collectKnownAmounts(context)
+          ),
         });
       } catch (err) {
         return NextResponse.json({

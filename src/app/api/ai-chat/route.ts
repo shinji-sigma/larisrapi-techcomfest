@@ -13,6 +13,7 @@ import {
   parseJsonBody,
 } from "@/server/gemini";
 import { takeAiQuota } from "@/server/rate-limit";
+import { collectKnownAmounts, guardAiText } from "@/domain/ai-answer-guard";
 
 const ChatRequestSchema = z.object({
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -93,7 +94,8 @@ export async function POST(request: Request) {
           engine: model,
           mode: "ai-gemini",
           fallbackReason: null,
-          reply,
+          // Pengaman deterministik: betulkan nominal yang salah salin & istilah terlarang.
+          reply: guardAiText(reply, collectKnownAmounts(context)),
         });
       } catch (err) {
         fallbackReason =
