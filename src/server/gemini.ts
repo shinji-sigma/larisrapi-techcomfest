@@ -16,6 +16,10 @@ interface CallGeminiJsonOptions {
   systemPrompt: string;
   userPrompt: string;
   responseSchema: Record<string, unknown>;
+  image?: {
+    mimeType: string;
+    base64Data: string;
+  };
   temperature?: number;
   timeoutMs?: number;
 }
@@ -32,10 +36,20 @@ export async function callGeminiJson<T>(
     cfg.model
   )}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
 
+  const userParts: Array<Record<string, unknown>> = [{ text: options.userPrompt }];
+  if (options.image) {
+    userParts.push({
+      inlineData: {
+        mimeType: options.image.mimeType,
+        data: options.image.base64Data,
+      },
+    });
+  }
+
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(options.timeoutMs ?? 12000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
     body: JSON.stringify({
       systemInstruction: {
         parts: [{ text: options.systemPrompt }],
@@ -43,7 +57,7 @@ export async function callGeminiJson<T>(
       contents: [
         {
           role: "user",
-          parts: [{ text: options.userPrompt }],
+          parts: userParts,
         },
       ],
       generationConfig: {

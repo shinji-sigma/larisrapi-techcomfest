@@ -1,12 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   Check,
   Clock,
   Flame,
+  Loader2,
+  Plus,
   Sparkles,
   X,
 } from "lucide-react";
@@ -22,6 +24,7 @@ interface DraftReviewCardProps {
   products: Product[];
   onChange: (updated: DraftRecordItem) => void;
   onRemove: (tempId: string) => void;
+  onQuickCreateProduct?: (name: string, tempId: string) => Promise<void>;
 }
 
 function parseIntOrNull(value: string): number | null {
@@ -36,7 +39,9 @@ export function DraftReviewCard({
   products,
   onChange,
   onRemove,
+  onQuickCreateProduct,
 }: DraftReviewCardProps) {
+  const [creatingProduct, setCreatingProduct] = useState(false);
   const matchedProduct = products.find((p) => p.id === draft.matchedProductId);
   const errors = draft.issues.filter((i) => i.severity === "error");
   const warnings = draft.issues.filter((i) => i.severity === "warning");
@@ -175,6 +180,36 @@ export function DraftReviewCard({
               </option>
             ))}
           </select>
+
+          {!draft.matchedProductId &&
+            draft.detectedProductName.trim() &&
+            onQuickCreateProduct && (
+              <button
+                type="button"
+                disabled={creatingProduct}
+                onClick={async () => {
+                  setCreatingProduct(true);
+                  try {
+                    await onQuickCreateProduct(
+                      draft.detectedProductName.trim(),
+                      draft.tempId
+                    );
+                  } finally {
+                    setCreatingProduct(false);
+                  }
+                }}
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+              >
+                {creatingProduct ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Plus className="h-3 w-3" />
+                )}
+                {creatingProduct
+                  ? "Membuat produk..."
+                  : `Buat "${draft.detectedProductName.trim()}" dengan AI`}
+              </button>
+            )}
         </div>
 
         <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -292,21 +327,37 @@ export function DraftReviewCard({
         </div>
 
         {remaining !== null && remaining > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => assignRemainingTo("wastedQty")}
-              className="px-2.5 py-1 rounded-lg border border-rose-200/80 bg-rose-50/70 hover:bg-rose-100/70 text-rose-700 font-medium transition-all active:scale-95 tabular cursor-pointer"
-            >
-              +{remaining} terbuang
-            </button>
-            <button
-              type="button"
-              onClick={() => assignRemainingTo("sharedQty")}
-              className="px-2.5 py-1 rounded-lg border border-neutral-200/90 bg-white hover:bg-neutral-100 text-neutral-700 font-medium transition-all active:scale-95 tabular cursor-pointer"
-            >
-              +{remaining} dibagikan
-            </button>
+          <div className="w-full pt-2 mt-1 border-t border-neutral-200/70 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-amber-900">
+              Pilih ke mana sisa{" "}
+              <strong className="tabular">
+                {remaining} {matchedProduct?.unit ?? "unit"}
+              </strong>{" "}
+              ini dicatat:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => assignRemainingTo("wastedQty")}
+                className="px-2.5 py-1 rounded-lg border border-rose-200/80 bg-rose-50/70 hover:bg-rose-100/70 text-rose-700 font-medium transition-all active:scale-95 tabular cursor-pointer"
+              >
+                +{remaining} Terbuang
+              </button>
+              <button
+                type="button"
+                onClick={() => assignRemainingTo("sharedQty")}
+                className="px-2.5 py-1 rounded-lg border border-neutral-200/90 bg-white hover:bg-neutral-100 text-neutral-700 font-medium transition-all active:scale-95 tabular cursor-pointer"
+              >
+                +{remaining} Dibagikan
+              </button>
+              <button
+                type="button"
+                onClick={() => assignRemainingTo("soldQty")}
+                className="px-2.5 py-1 rounded-lg border border-neutral-200/90 bg-white hover:bg-neutral-100 text-neutral-700 font-medium transition-all active:scale-95 tabular cursor-pointer"
+              >
+                +{remaining} Terjual
+              </button>
+            </div>
           </div>
         )}
       </div>

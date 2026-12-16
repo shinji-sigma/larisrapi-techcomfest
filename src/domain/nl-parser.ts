@@ -194,12 +194,49 @@ export function parseNaturalLanguageToDrafts(
   const segments = splitNaturalLanguageInput(rawInput);
   if (segments.length === 0) return [];
 
-  const drafts: DraftRecordItem[] = segments.map((segment, index) => {
+  const drafts: DraftRecordItem[] = [];
+  const activeProducts = products.filter((p) => p.isActive);
+
+  segments.forEach((segment, index) => {
     const { time: soldOutTime, cleanedSegment } = extractTime(segment);
     const working = normalizeText(cleanedSegment);
     const productMatch = matchProductInSegment(working, products);
 
-    const producedQty = extractProducedQty(working, productMatch.matchedTerm);
+    // Tangani kalimat global seperti "semua terjual habis", "semua barang ludes", "habis semua hari ini"
+    const isAllProductsSoldOut =
+      !productMatch.product &&
+      /\b(?:semua(?:\s+(?:barang|produk|dagangan|roti|jajanan))?\s+(?:terjual\s+habis|habis\s+terjual|laku\s+habis|habis\s+semua|ludes|habis)|(?:terjual\s+habis|habis\s+terjual|ludes)\s+semua)\b/i.test(
+        working
+      );
+
+    if (isAllProductsSoldOut && activeProducts.length > 0) {
+      activeProducts.forEach((prod, pIdx) => {
+        const existingOnDate = existingRecords.find(
+          (r) => r.date === date && r.productId === prod.id
+        );
+        const produced = existingOnDate?.producedQty ?? prod.defaultBatchQty;
+        drafts.push({
+          tempId: `draft-${Date.now()}-${index}-${pIdx}`,
+          date,
+          matchedProductId: prod.id,
+          detectedProductName: prod.name,
+          producedQty: produced,
+          soldQty: produced,
+          sharedQty: 0,
+          wastedQty: 0,
+          soldOutBeforeClose: true,
+          soldOutTime,
+          notes: null,
+          rawSegment: segment,
+          sourceType: "natural_language",
+          inferredFields: ["producedQty", "soldQty", "sharedQty", "wastedQty"],
+          issues: [],
+        });
+      });
+      return;
+    }
+
+    let producedQty = extractProducedQty(working, productMatch.matchedTerm);
     let soldQty = extractMetric(working, [
       "terjual",
       "laku",
@@ -231,7 +268,7 @@ export function parseNaturalLanguageToDrafts(
     ]);
 
     const soldOutBeforeClose =
-      /\b(habis sebelum tutup|sold\s*out|ludes|habis duluan|habis lebih awal|habis jam|habis pukul|habis semua|laku semua)\b/i.test(
+      /\b(habis sebelum tutup|sold\s*out|ludes|habis duluan|habis lebih awal|habis jam|habis pukul|habis semua|laku semua|terjual habis|habis terjual)\b/i.test(
         segment
       ) || soldOutTime !== null;
 
@@ -248,9 +285,20 @@ export function parseNaturalLanguageToDrafts(
       );
     const remainderSold =
       /\b(?:sisanya|sisa)\s+(?:terjual|laku|habis)\b/i.test(working);
-    const allSold = /\b(?:habis semua|laku semua|ludes|terjual semua)\b/i.test(
-      working
-    );
+    const allSold =
+      /\b(?:habis semua|laku semua|ludes|terjual semua|terjual habis|habis terjual)\b/i.test(
+        working
+      );
+
+    // Jika 1 produk disebut "terjual habis" tanpa angka buat, pakai acuan produk
+    if (producedQty === null && allSold && productMatch.product) {
+      const existingOnDate = existingRecords.find(
+        (r) => r.date === date && r.productId === productMatch.product!.id
+      );
+      producedQty =
+        existingOnDate?.producedQty ?? productMatch.product.defaultBatchQty;
+      inferredFields.push("producedQty");
+    }
 
     if (producedQty !== null) {
       if (allSold && soldQty === null) {
@@ -274,8 +322,6 @@ export function parseNaturalLanguageToDrafts(
       }
     }
 
-    // Jika kuantitas keluar lain tidak disebut sama sekali sementara dibuat & terjual disebut,
-    // default-kan shared/wasted ke 0 agar pengguna tidak repot mengetik 0 (ditandai inferred).
     if (producedQty !== null && soldQty !== null) {
       if (sharedQty === null) {
         sharedQty = 0;
@@ -287,7 +333,6 @@ export function parseNaturalLanguageToDrafts(
       }
     }
 
-    // Ekstrak catatan opsional dalam tanda kurung "(hujan deras)" atau setelah "catatan:"
     let notes: string | null = null;
     const noteParen = segment.match(/\(([^)]+)\)/);
     const noteLabel = segment.match(/(?:catatan|ket|note)\s*[:=-]\s*(.+)$/i);
@@ -297,7 +342,7 @@ export function parseNaturalLanguageToDrafts(
       notes = noteParen[1].trim();
     }
 
-    return {
+    drafts.push({
       tempId: `draft-${Date.now()}-${index}`,
       date,
       matchedProductId: productMatch.product?.id ?? null,
@@ -313,7 +358,7 @@ export function parseNaturalLanguageToDrafts(
       sourceType: "natural_language",
       inferredFields,
       issues: [],
-    };
+    });
   });
 
   return revalidateDraftBatch(drafts, products, existingRecords);

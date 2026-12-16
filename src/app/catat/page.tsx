@@ -21,6 +21,11 @@ import {
   createManualDraftItem,
   parseNaturalLanguageToDrafts,
 } from "@/domain/nl-parser";
+import {
+  convertProductDraftToProduct,
+  parseSimpleProductsFallback,
+  type ProductDraftItem,
+} from "@/domain/product-import";
 import type { DraftRecordItem } from "@/domain/types";
 import {
   convertDraftToRecord,
@@ -36,12 +41,12 @@ const PRESET_EXAMPLES = [
     text: "Pagi bikin donat 4 lusin, laku 35, 5 buat tetangga, sisanya udah keras dibuang. Risol bikin 30 ludes jam 2 siang karena ramai makan siang.",
   },
   {
-    label: "Sisa dibuang",
-    text: "Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang",
+    label: "Semua terjual habis",
+    text: "Hari ini semua terjual habis jam 3 sore",
   },
   {
-    label: "Habis awal",
-    text: "Bikin 36 risoles, laku 36, habis sebelum tutup jam 14.30",
+    label: "Sisa dibuang",
+    text: "Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang",
   },
   {
     label: "Uji angka salah",
@@ -58,7 +63,8 @@ interface ParseMeta {
 
 function CatatPageContent() {
   const searchParams = useSearchParams();
-  const { today, products, records, upsertRecords, resetToDemo } = useAppStore();
+  const { today, products, records, upsertRecords, upsertProduct, resetToDemo } =
+    useAppStore();
 
   const initialDateParam = searchParams.get("date");
   const initialProductParam = searchParams.get("productId");
@@ -234,6 +240,46 @@ function CatatPageContent() {
     const next = drafts.filter((d) => d.tempId !== tempId);
     setDrafts(revalidateDraftBatch(next, products, records));
     if (next.length === 0) setParseMeta(null);
+  };
+
+  const handleQuickCreateProduct = async (name: string, tempId: string) => {
+    let createdDraft: ProductDraftItem | undefined;
+    try {
+      const res = await fetch("/api/ai-products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "text",
+          text: name,
+          existingProducts: products,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { drafts?: ProductDraftItem[] };
+        createdDraft = data.drafts?.[0];
+      }
+    } catch {
+      // fallback di bawah
+    }
+
+    if (!createdDraft) {
+      createdDraft = parseSimpleProductsFallback(name, products)[0];
+    }
+    if (!createdDraft) return;
+
+    const newProduct = convertProductDraftToProduct(createdDraft, products);
+    upsertProduct(newProduct);
+    const nextProducts = [...products, newProduct];
+    const nextDrafts = drafts.map((d) =>
+      d.tempId === tempId
+        ? {
+            ...d,
+            matchedProductId: newProduct.id,
+            detectedProductName: newProduct.name,
+          }
+        : d
+    );
+    setDrafts(revalidateDraftBatch(nextDrafts, nextProducts, records));
   };
 
   const blockingErrors = hasBlockingErrors(drafts);
@@ -582,6 +628,13 @@ function CatatPageContent() {
           )}
         </div>
 
+        {parseMeta?.aiSummary && (
+          <div className="animate-enter rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
+            <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <span>{parseMeta.aiSummary}</span>
+          </div>
+        )}
+
         {drafts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-neutral-300/80 bg-white/50 py-10 px-4 text-center text-xs text-neutral-400">
             Draft akan muncul di sini untuk diperiksa dan divalidasi sebelum
@@ -589,13 +642,6 @@ function CatatPageContent() {
           </div>
         ) : (
           <>
-            {parseMeta?.aiSummary && (
-              <div className="animate-enter rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
-                <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{parseMeta.aiSummary}</span>
-              </div>
-            )}
-
             <div className="space-y-3">
               {drafts.map((draft) => (
                 <DraftReviewCard
@@ -604,6 +650,7 @@ function CatatPageContent() {
                   products={products}
                   onChange={handleDraftChange}
                   onRemove={handleDraftRemove}
+                  onQuickCreateProduct={handleQuickCreateProduct}
                 />
               ))}
             </div>

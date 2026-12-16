@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Check, Pencil, Sparkles, Trash2, X } from "lucide-react";
+import { AiProductImporter } from "@/components/products/AiProductImporter";
 import { formatRupiah } from "@/domain/formatting";
 import type { Product } from "@/domain/types";
 import { useAppStore } from "@/hooks/useAppStore";
@@ -147,6 +148,13 @@ export default function ProdukPage() {
     if (form.id === product.id) resetForm();
   };
 
+  const handleAiBulkSave = (incoming: Product[]) => {
+    for (const prod of incoming) {
+      upsertProduct(prod);
+    }
+    setSavedNotice(`${incoming.length} produk berhasil ditambahkan/diperbarui.`);
+  };
+
   const activeCount = products.filter((p) => p.isActive).length;
 
   return (
@@ -170,6 +178,12 @@ export default function ProdukPage() {
           {savedNotice}
         </div>
       )}
+
+      {/* Panel Tambah Produk Otomatis dengan AI (1 kata / Foto / CSV / Excel) */}
+      <AiProductImporter
+        existingProducts={products}
+        onSaveProducts={handleAiBulkSave}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Produk */}

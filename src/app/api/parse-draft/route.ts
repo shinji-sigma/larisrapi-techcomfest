@@ -15,17 +15,13 @@ const ParseRequestSchema = z.object({
   existingRecords: z.array(DailyRecordSchema).default([]),
 });
 
-const ExtendedAiExtractionSchema = AiExtractionResponseSchema.extend({
-  aiSummary: z.string().optional().default(""),
-});
-
 const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
     aiSummary: {
       type: "STRING",
       description:
-        "Ringkasan 1 kalimat singkat dalam Bahasa Indonesia mengenai hasil ekstraksi (termasuk konversi satuan seperti lusin/loyang atau penjumlahan batch jika ada).",
+        "WAJIB 1 kalimat penjelasan jujur dalam Bahasa Indonesia tentang hasil ekstraksi: sebutkan apa yang berhasil diekstrak/dikonversi, ATAU jelaskan secara ramah jika bingung (mis. angka belum jelas, barang tidak ada di katalog, atau memakai acuan produksi default untuk 'semua terjual habis').",
     },
     items: {
       type: "ARRAY",
@@ -34,6 +30,7 @@ const GEMINI_RESPONSE_SCHEMA = {
         properties: {
           productId: { type: "STRING", nullable: true },
           detectedProductName: { type: "STRING" },
+          applyToAllActive: { type: "BOOLEAN" },
           producedQty: { type: "INTEGER", nullable: true },
           soldQty: { type: "INTEGER", nullable: true },
           sharedQty: { type: "INTEGER", nullable: true },
@@ -50,6 +47,7 @@ const GEMINI_RESPONSE_SCHEMA = {
         },
         required: [
           "detectedProductName",
+          "applyToAllActive",
           "remainderTarget",
           "soldOutAll",
           "soldOutBeforeClose",
@@ -60,6 +58,28 @@ const GEMINI_RESPONSE_SCHEMA = {
   },
   required: ["aiSummary", "items"],
 };
+
+function buildLocalFallbackSummary(
+  drafts: ReturnType<typeof parseNaturalLanguageToDrafts>
+): string {
+  if (drafts.length === 0) {
+    return "Kalimat belum dapat diekstrak menjadi catatan produk — coba sebutkan nama barang dan jumlahnya.";
+  }
+  const missingProd = drafts.filter((d) => !d.matchedProductId);
+  if (missingProd.length > 0) {
+    const names = missingProd
+      .map((d) => d.detectedProductName || "produk tidak dikenal")
+      .join(", ");
+    return `Sebagian barang (${names}) belum ditemukan di katalog produk Anda — pilih produk yang sesuai atau buat cepat langsung di draft.`;
+  }
+  const missingNums = drafts.filter(
+    (d) => d.producedQty === null || d.soldQty === null
+  );
+  if (missingNums.length > 0) {
+    return "Sebagian angka dibuat/terjual belum terdeteksi dari kalimat — silakan lengkapi angkanya di kartu draft.";
+  }
+  return `Berhasil mengekstrak ${drafts.length} baris catatan ke draft untuk diperiksa sebelum disimpan.`;
+}
 
 export async function POST(request: Request) {
   try {
@@ -82,21 +102,22 @@ export async function POST(request: Request) {
           name: p.name,
           aliases: p.aliases,
           unit: p.unit,
+          defaultBatchQty: p.defaultBatchQty,
+          isActive: p.isActive,
         }));
 
         const systemPrompt = [
-          "Anda adalah asisten ekstraksi cerdas untuk penjual roti dan jajanan harian UMKM di Indonesia.",
+          "Anda adalah asisten ekstraksi cerdas untuk penjual roti, jajanan, dan warung harian UMKM di Indonesia.",
           "Ubah catatan bebas/cerita ala chat WhatsApp atau dikte suara menjadi JSON terstruktur sesuai schema.",
           "ATURAN KETAT:",
-          "1. Cocokkan produk ke daftar katalog dengan toleransi typo/singkatan ('dnat' -> Donat Gula, 'risolles' -> Risoles Mayo, 'roti coklat' -> Roti Cokelat). Jika produk benar-benar baru dan tidak ada di katalog, set productId = null dan isi detectedProductName sesuai teks.",
-          "2. Konversi satuan percakapan & penjumlahan batch produksi jika eksplisit:",
-          "   - 1 lusin = 12, setengah lusin = 6, 1 kodi = 20, '2 loyang isi 12' = 24, '3 boks isi 10' = 30.",
-          "   - Jika pengguna menyebut dua batch produksi untuk produk yang sama ('pagi bikin 25, siang goreng lagi 15'), jumlahkan producedQty = 40 dan jelaskan singkat di aiSummary.",
-          "3. JANGAN pernah membetulkan angka yang salah secara neraca (mis. dibuat 20 tapi terjual 25); ekstrak persis angka yang disebut agar validator deterministik kami yang menangkap error-nya.",
-          "4. Jika teks menyebut 'sisanya dibuang/rusak/keras/basi', set remainderTarget = 'wasted' dan biarkan wastedQty = null agar dihitung deterministik di kode. Hal sama untuk 'sisanya dibagikan/kasih tetangga' ('shared') atau 'sisanya terjual' ('sold').",
-          "5. Jika teks menyebut 'ludes', 'habis semua', atau 'habis sebelum tutup', set soldOutBeforeClose = true (dan soldOutAll = true jika jumlah terjual tidak disebut angka). Konversi jam ke format HH:MM 24 jam ('jam 2 siang' -> '14:00', 'setengah 3 sore' -> '14:30').",
-          "6. Tangkap konteks operasional penting (cuaca, hujan, pesanan arisan, jam ramai, kualitas barang) ke kolom notes secara ringkas.",
-          "7. Tulis aiSummary maksimal 1 kalimat padat menjelaskan hal penting yang berhasil diekstrak.",
+          "1. Jika pengguna berkata secara umum seperti 'semua terjual habis', 'semua barang ludes', atau 'hari ini habis semua' TANPA menyebut nama produk spesifik: buat 1 item dengan applyToAllActive = true, soldOutAll = true, soldOutBeforeClose = true, producedQty = null, soldQty = null, dan jelaskan di aiSummary bahwa semua produk aktif diisi terjual habis memakai acuan produksi masing-masing (dan pengguna bisa menyesuaikan jika jumlah dibuat berbeda).",
+          "2. Cocokkan produk ke daftar katalog dengan toleransi typo/singkatan ('dnat' -> Donat Gula, 'risolles' -> Risoles Mayo). Jika produk TIDAK ada di katalog, set productId = null, applyToAllActive = false, isi detectedProductName sesuai teks, dan jelaskan secara ramah di aiSummary bahwa barang tersebut belum terdaftar di katalog.",
+          "3. Konversi satuan percakapan & penjumlahan batch produksi jika eksplisit: 1 lusin = 12, setengah lusin = 6, 1 kodi = 20, '2 loyang isi 12' = 24, 'pagi bikin 25 siang goreng lagi 15' = 40.",
+          "4. JANGAN membetulkan angka yang salah secara neraca (mis. dibuat 20 tapi terjual 25); ekstrak persis angka yang disebut agar validator deterministik kami yang menangkap error-nya, lalu sebutkan ketidaksesuaian tersebut di aiSummary.",
+          "5. Jika teks menyebut 'sisanya dibuang/rusak/basi', set remainderTarget = 'wasted' dan wastedQty = null agar dihitung deterministik di kode. Hal sama untuk 'sisanya dibagikan' ('shared') atau 'sisanya terjual' ('sold').",
+          "6. Jika 1 produk disebut 'terjual habis' / 'ludes' / 'habis semua', set soldOutAll = true dan soldOutBeforeClose = true. Konversi jam ke format HH:MM 24 jam ('jam 2 siang' -> '14:00').",
+          "7. Jika kalimat pengguna terlalu samar / tidak menyebut barang maupun angka yang jelas (mis. 'hari ini ramai banget'), kembalikan items: [] dan WAJIB tulis aiSummary 1 kalimat yang sopan menjelaskan kenapa Anda bingung dan contoh apa yang perlu dilengkapi.",
+          "8. WAJIB selalu mengisi aiSummary (tepat 1 kalimat Bahasa Indonesia yang jelas, informatif, dan jujur).",
         ].join("\n");
 
         const userPrompt = `Daftar produk toko:\n${JSON.stringify(catalogSummary)}\n\nTeks catatan pengguna:\n"""\n${rawInput}\n"""`;
@@ -106,11 +127,11 @@ export async function POST(request: Request) {
           userPrompt,
           responseSchema: GEMINI_RESPONSE_SCHEMA,
           temperature: 0,
-          timeoutMs: 11000,
+          timeoutMs: 12000,
         });
 
-        const validated = ExtendedAiExtractionSchema.safeParse(rawAi);
-        if (!validated.success || validated.data.items.length === 0) {
+        const validated = AiExtractionResponseSchema.safeParse(rawAi);
+        if (!validated.success) {
           throw new Error("Struktur JSON Gemini tidak sesuai");
         }
 
@@ -125,7 +146,9 @@ export async function POST(request: Request) {
         return NextResponse.json({
           engine: model,
           mode: "ai-hybrid",
-          aiSummary: validated.data.aiSummary || null,
+          aiSummary:
+            validated.data.aiSummary?.trim() ||
+            buildLocalFallbackSummary(drafts),
           fallbackReason: null,
           drafts,
         });
@@ -139,7 +162,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
           engine: "deterministic-local-parser",
           mode: "local-fallback",
-          aiSummary: null,
+          aiSummary: buildLocalFallbackSummary(drafts),
           fallbackReason:
             err instanceof Error ? err.message : "Gagal menghubungi Gemini API",
           drafts,
@@ -157,7 +180,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       engine: "deterministic-local-parser",
       mode: "local-only",
-      aiSummary: null,
+      aiSummary: buildLocalFallbackSummary(drafts),
       fallbackReason: null,
       drafts,
     });

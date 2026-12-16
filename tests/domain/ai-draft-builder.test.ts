@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSeedSnapshot } from "@/data/seed-data";
 import { buildDraftsFromAiExtraction } from "@/domain/ai-draft-builder";
+import { parseNaturalLanguageToDrafts } from "@/domain/nl-parser";
 
 describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
   const seed = createSeedSnapshot("2026-12-15");
@@ -11,7 +12,8 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
         {
           productId: "prod-donat",
           detectedProductName: "Donat Gula",
-          producedQty: 48, // mis. hasil konversi AI dari "4 lusin"
+          applyToAllActive: false,
+          producedQty: 48,
           soldQty: 35,
           sharedQty: 5,
           wastedQty: null,
@@ -32,7 +34,7 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
     expect(drafts).toHaveLength(1);
     expect(drafts[0].matchedProductId).toBe("prod-donat");
     expect(drafts[0].producedQty).toBe(48);
-    expect(drafts[0].wastedQty).toBe(8); // 48 - 35 - 5 = 8 deterministik
+    expect(drafts[0].wastedQty).toBe(8);
     expect(drafts[0].inferredFields).toContain("wastedQty");
     expect(drafts[0].issues.filter((i) => i.severity === "error")).toHaveLength(0);
   });
@@ -43,6 +45,7 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
         {
           productId: "id-halusinasi-999",
           detectedProductName: "risol",
+          applyToAllActive: false,
           producedQty: 20,
           soldQty: 25,
           sharedQty: 0,
@@ -61,9 +64,7 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
       seed.records
     );
 
-    // Fallback pencocokan alias -> prod-risoles (bukan id palsu)
     expect(drafts[0].matchedProductId).toBe("prod-risoles");
-    // Validator deterministik tetap menangkap error terjual > dibuat
     expect(
       drafts[0].issues.some(
         (i) => i.severity === "error" && i.code === "OUTFLOW_EXCEEDS_PRODUCED"
@@ -77,6 +78,7 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
         {
           productId: "prod-risoles",
           detectedProductName: "Risoles Mayo",
+          applyToAllActive: false,
           producedQty: 30,
           soldQty: null,
           sharedQty: null,
@@ -101,5 +103,50 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
     expect(drafts[0].soldOutBeforeClose).toBe(true);
     expect(drafts[0].soldOutTime).toBe("14:00");
     expect(drafts[0].issues.filter((i) => i.severity === "error")).toHaveLength(0);
+  });
+
+  it("mengekspansi 'semua terjual habis' (applyToAllActive) ke seluruh produk aktif", () => {
+    const aiDrafts = buildDraftsFromAiExtraction(
+      [
+        {
+          productId: null,
+          detectedProductName: "semua produk",
+          applyToAllActive: true,
+          producedQty: null,
+          soldQty: null,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: true,
+          soldOutBeforeClose: true,
+          soldOutTime: "15:00",
+          notes: null,
+          rawSegment: "semua terjual habis jam 3 sore",
+        },
+      ],
+      "semua terjual habis jam 3 sore",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    );
+
+    expect(aiDrafts).toHaveLength(4);
+    for (const d of aiDrafts) {
+      expect(d.producedQty).toBeGreaterThan(0);
+      expect(d.soldQty).toBe(d.producedQty);
+      expect(d.soldOutBeforeClose).toBe(true);
+      expect(d.soldOutTime).toBe("15:00");
+      expect(d.issues.filter((i) => i.severity === "error")).toHaveLength(0);
+    }
+
+    // Pastikan fallback parser lokal juga merespons kalimat yang sama
+    const localDrafts = parseNaturalLanguageToDrafts(
+      "Hari ini semua terjual habis jam 15.00",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    );
+    expect(localDrafts).toHaveLength(4);
+    expect(localDrafts.every((d) => d.soldOutBeforeClose && d.soldQty === d.producedQty)).toBe(true);
   });
 });
