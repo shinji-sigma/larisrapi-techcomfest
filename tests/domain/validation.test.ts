@@ -41,6 +41,16 @@ describe("validation deterministik", () => {
     expect(rec.costPerUnitSnapshot).toBe(2500);
   });
 
+  it("memblokir baris yang semua angkanya 0 (QA-005)", () => {
+    const validated = revalidateDraftBatch(
+      [makeDraft({ producedQty: 0, soldQty: 0, sharedQty: 0, wastedQty: 0 })],
+      seed.products,
+      seed.records
+    );
+    expect(hasBlockingErrors(validated)).toBe(true);
+    expect(validated[0].issues.some((i) => i.code === "ALL_ZERO")).toBe(true);
+  });
+
   it("memblokir total keluar melebihi jumlah dibuat", () => {
     const validated = revalidateDraftBatch(
       [makeDraft({ producedQty: 30, soldQty: 25, sharedQty: 4, wastedQty: 3 })],

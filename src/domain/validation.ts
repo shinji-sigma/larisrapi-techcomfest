@@ -120,6 +120,16 @@ export function validateDraftItem(
       });
     }
 
+    if (produced === 0 && totalOut === 0) {
+      issues.push({
+        field: "producedQty",
+        severity: "error",
+        code: "ALL_ZERO",
+        message:
+          "Semua angka 0, jadi tidak ada yang dicatat. Hapus baris ini bila produk tidak dibuat hari ini.",
+      });
+    }
+
     if (draft.soldOutBeforeClose && produced === 0) {
       issues.push({
         field: "soldOutBeforeClose",

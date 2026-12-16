@@ -38,7 +38,23 @@ export function parseQuantityText(text: string): ParsedNumberText {
  * Nominal Rupiah: menerima "2500", "2.500", "2,500", "Rp 2.500", "2,5rb", "12.5k".
  * Rupiah tidak memakai desimal, jadi "2.5" atau "2,50" ditolak dengan pesan jelas.
  */
+/**
+ * Nominal Rupiah untuk HPP/harga jual. Kosong = belum diisi (null).
+ * Rp0 ditolak agar tidak tertukar dengan "belum diisi" dan tidak membuat
+ * laba sama dengan omzet.
+ */
 export function parseRupiahText(text: string): ParsedNumberText {
+  const parsed = parseRupiahRaw(text);
+  if (parsed.value === 0) {
+    return {
+      value: Number.NaN,
+      error: "Nominal Rp0 tidak dipakai. Kosongkan bila belum tahu harganya.",
+    };
+  }
+  return parsed;
+}
+
+function parseRupiahRaw(text: string): ParsedNumberText {
   const s = text
     .trim()
     .toLowerCase()
@@ -76,4 +92,21 @@ export function formatQuantityForInput(value: number | null): string {
 export function formatRupiahForInput(value: number | null): string {
   if (value === null || Number.isNaN(value)) return "";
   return Math.round(value).toLocaleString("id-ID");
+}
+
+/** Nama produk dinormalisasi untuk cek nama ganda (huruf & spasi). */
+export function normalizeProductName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Cari produk lain yang namanya sama (abaikan kapital & spasi ganda). */
+export function findDuplicateProductName<T extends { id: string; name: string }>(
+  name: string,
+  products: T[],
+  excludeId?: string | null
+): T | undefined {
+  const key = normalizeProductName(name);
+  return products.find(
+    (p) => p.id !== excludeId && normalizeProductName(p.name) === key
+  );
 }

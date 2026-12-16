@@ -8,6 +8,7 @@ import type { Product } from "@/domain/types";
 import {
   formatRupiahForInput,
   parseQuantityText,
+  findDuplicateProductName,
   parseRupiahText,
 } from "@/domain/number-input";
 import { useAppStore } from "@/hooks/useAppStore";
@@ -65,9 +66,16 @@ export default function ProdukPage() {
     setFormError(null);
     setSavedNotice(null);
 
-    const trimmedName = form.name.trim();
+    const trimmedName = form.name.trim().replace(/\s+/g, " ");
     if (!trimmedName) {
       setFormError("Nama produk wajib diisi.");
+      return;
+    }
+    const duplicate = findDuplicateProductName(trimmedName, products, form.id);
+    if (duplicate) {
+      setFormError(
+        `Produk "${duplicate.name}" sudah ada. Edit produk itu atau pakai nama lain agar catatan & laporan tidak terpecah.`
+      );
       return;
     }
 

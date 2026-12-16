@@ -53,3 +53,23 @@ describe("parseQuantityText", () => {
     expect(parsed.error).toBeTruthy();
   });
 });
+
+describe("aturan harga & nama produk (QA-009/010)", () => {
+  it("Rp0 ditolak, kosong tetap null", async () => {
+    const { parseRupiahText } = await import("@/domain/number-input");
+    expect(parseRupiahText("0").error).toContain("Rp0");
+    expect(parseRupiahText("Rp 0").error).toContain("Rp0");
+    expect(parseRupiahText("").value).toBeNull();
+  });
+
+  it("nama produk ganda dikenali tanpa peduli kapital & spasi", async () => {
+    const { findDuplicateProductName } = await import("@/domain/number-input");
+    const products = [
+      { id: "a", name: "Donat Gula" },
+      { id: "b", name: "Risoles Mayo" },
+    ];
+    expect(findDuplicateProductName("  donat   GULA ", products)?.id).toBe("a");
+    expect(findDuplicateProductName("Donat Gula", products, "a")).toBeUndefined();
+    expect(findDuplicateProductName("Donat Keju", products)).toBeUndefined();
+  });
+});

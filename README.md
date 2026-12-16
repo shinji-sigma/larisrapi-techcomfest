@@ -66,6 +66,8 @@ Disarankan menjalankan `npm run start` di balik **PM2** (`pm2 start npm --name l
 - **API key aman di server**: `GEMINI_API_KEY` hanya dibaca oleh route API Next.js dan tidak pernah dikirim ke browser.
 - **Pembatas laju AI**: maksimal 8 permintaan AI/menit per IP dan 13/menit global (di bawah kuota Gemini free tier). Saat batas tercapai, aplikasi **otomatis memakai mesin deterministik lokal** sehingga tetap berfungsi tanpa error.
 - **Validasi input ketat**: semua payload API divalidasi Zod dengan batas ukuran body & jumlah data; AI tidak bisa mengubah angka — validator deterministik yang memutuskan draft boleh disimpan.
+- **Aturan data**: jumlah harus bilangan bulat ≥ 0 (desimal & negatif ditolak, tidak dibulatkan diam-diam); total keluar tidak boleh melebihi jumlah dibuat; baris yang semua angkanya 0 tidak disimpan; nama produk tidak boleh ganda; HPP/harga jual dikosongkan bila belum diketahui (Rp0 ditolak) sehingga laba tidak pernah dikarang.
+- **Jujur saat AI tidak tersedia**: jawaban Tanya AI dan analisis tetap dihitung langsung dari data toko, nominal Rupiah di jawaban AI dicocokkan ulang dengan angka sistem.
 - **AI ter-grounding**: prompt hanya berisi angka hasil hitungan sistem beserta catatan cakupan periode, rincian tanggal/jam stok habis, dan catatan HPP yang belum lengkap.
 - **Ringan**: grafik (Recharts) dan parser Excel (SheetJS) dimuat terpisah hanya saat dibutuhkan; semua halaman dirender statis (First Load JS ±140 KB).
 - `npm audit --omit=dev`: 0 kerentanan.
@@ -73,7 +75,7 @@ Disarankan menjalankan `npm run start` di balik **PM2** (`pm2 start npm --name l
 ## Pengujian & Verifikasi
 
 ```bash
-npm test          # 45 unit test engine deterministik + rate limit (Vitest)
+npm test          # 95 unit test: parser, validasi, laporan, pengaman jawaban AI, rate limit (Vitest)
 npm run typecheck # Pengecekan tipe TypeScript
 npm run build     # Build produksi Next.js
 ```
