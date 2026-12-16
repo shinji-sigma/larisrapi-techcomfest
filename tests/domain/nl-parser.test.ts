@@ -111,4 +111,27 @@ describe("parseNaturalLanguageToDrafts", () => {
       )
     ).toBe(true);
   });
+
+  it("mendukung slang ('kejual', 'gosong', 'jatuh'), 'setengah 3 sore', lusin, dan tidak mengisi waste saat sold kosong", () => {
+    const d1 = parseNaturalLanguageToDrafts(
+      "Bikin 2 lusin donat, kejual 20, 2 dimakan, 1 jatuh, habis setengah 3 sore",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    )[0];
+    expect(d1.producedQty).toBe(24);
+    expect(d1.soldQty).toBe(20);
+    expect(d1.sharedQty).toBe(2);
+    expect(d1.wastedQty).toBe(1);
+    expect(d1.soldOutTime).toBe("14:30");
+
+    const d2 = parseNaturalLanguageToDrafts(
+      "Buat 40 donat, sisanya dibuang",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    )[0];
+    expect(d2.soldQty).toBeNull();
+    expect(d2.wastedQty).toBeNull();
+  });
 });

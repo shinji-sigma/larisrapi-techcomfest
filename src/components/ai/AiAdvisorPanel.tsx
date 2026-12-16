@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
@@ -48,20 +48,35 @@ export function AiAdvisorPanel({
   const [result, setResult] = useState<{
     engine: string;
     mode: string;
+    periodDays: ReportPeriodDays;
     insights: AiInsightsPayload;
     signature: string;
   } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Signature data agar UI tahu jika data berubah setelah analisis terakhir
-  const dataSignature = useMemo(
-    () =>
-      `${anchorDate}-${periodDays}-${products.length}-${records.length}-${records
-        .slice(-5)
-        .map((r) => `${r.id}:${r.soldQty}:${r.wastedQty}`)
-        .join("|")}`,
-    [anchorDate, periodDays, products.length, records]
-  );
+  // Signature lengkap agar UI tahu jika ada perubahan produk (termasuk HPP) atau catatan lama
+  const dataSignature = useMemo(() => {
+    const prodSig = products
+      .map(
+        (p) =>
+          `${p.id}:${p.name}:${p.costPerUnit ?? ""}:${p.sellingPrice ?? ""}:${p.defaultBatchQty}:${p.isActive ? 1 : 0}`
+      )
+      .join("|");
+    const recSig = records
+      .map(
+        (r) =>
+          `${r.id}:${r.date}:${r.producedQty}:${r.soldQty}:${r.sharedQty}:${r.wastedQty}:${r.soldOutBeforeClose ? 1 : 0}:${r.soldOutTime ?? ""}:${r.notes ?? ""}`
+      )
+      .join("|");
+    return `${anchorDate}#${periodDays}#${prodSig}#${recSig}`;
+  }, [anchorDate, periodDays, products, records]);
+
+  useEffect(() => {
+    if (records.length === 0) {
+      setResult(null);
+      setError(null);
+    }
+  }, [records.length]);
 
   const isStale = result !== null && result.signature !== dataSignature;
 
@@ -71,13 +86,16 @@ export function AiAdvisorPanel({
     setError(null);
     setCopied(false);
 
+    const requestSignature = dataSignature;
+    const requestPeriodDays = periodDays;
+
     try {
       const res = await fetch("/api/ai-insights", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           anchorDate,
-          periodDays,
+          periodDays: requestPeriodDays,
           products,
           records,
         }),
@@ -91,8 +109,9 @@ export function AiAdvisorPanel({
       setResult({
         engine: data.engine,
         mode: data.mode,
+        periodDays: requestPeriodDays,
         insights: data.insights,
-        signature: dataSignature,
+        signature: requestSignature,
       });
     } catch {
       setError("Tidak dapat memuat analisis AI saat ini. Coba lagi.");
@@ -126,8 +145,8 @@ export function AiAdvisorPanel({
             <p className="text-[11px] text-neutral-500">
               {result
                 ? result.mode === "ai-gemini"
-                  ? `${result.engine} · Berbasis angka deterministik ${periodDays} hari`
-                  : "Mode lokal deterministik"
+                  ? `${result.engine} · Berbasis angka deterministik ${result.periodDays} hari${isStale ? " · Data berubah" : ""}`
+                  : `Mode lokal deterministik (${result.periodDays} hari)${isStale ? " · Data berubah" : ""}`
                 : `Analisis aksi besok & draf promo WhatsApp dari data ${periodDays} hari`}
             </p>
           </div>

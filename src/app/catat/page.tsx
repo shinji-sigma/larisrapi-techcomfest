@@ -79,6 +79,7 @@ function CatatPageContent() {
   const [drafts, setDrafts] = useState<DraftRecordItem[]>([]);
   const [parsing, setParsing] = useState<boolean>(false);
   const [parseMeta, setParseMeta] = useState<ParseMeta | null>(null);
+  const [lastParsedInput, setLastParsedInput] = useState<string>("");
   const [confirmWarnings, setConfirmWarnings] = useState<boolean>(false);
   const [savedSummary, setSavedSummary] = useState<{
     count: number;
@@ -118,11 +119,32 @@ function CatatPageContent() {
     [products]
   );
 
-  // Pratinjau responsif real-time lokal saat mengetik
+  const needsAiStoryParsing = useMemo(() => {
+    const trimmed = nlInput.trim();
+    if (!trimmed) return false;
+    return (
+      /\b(loyang|boks|box|pack|karton|kecuali)\b/i.test(trimmed) ||
+      /[.!?]\s+[A-Za-z]/.test(trimmed)
+    );
+  }, [nlInput]);
+
+  const isAlreadyParsed =
+    parseMeta !== null &&
+    nlInput.trim().length > 0 &&
+    nlInput.trim() === lastParsedInput;
+
+  // Pratinjau responsif real-time lokal saat mengetik (untuk kalimat standar 1 produk/baris)
   const livePreviewDrafts = useMemo(() => {
-    if (mode !== "natural" || !nlInput.trim()) return [];
+    if (
+      mode !== "natural" ||
+      !nlInput.trim() ||
+      needsAiStoryParsing ||
+      isAlreadyParsed
+    ) {
+      return [];
+    }
     return parseNaturalLanguageToDrafts(nlInput, selectedDate, products, records);
-  }, [mode, nlInput, selectedDate, products, records]);
+  }, [mode, nlInput, selectedDate, products, records, needsAiStoryParsing, isAlreadyParsed]);
 
   const handleVoiceTranscript = (transcript: string, isFinal: boolean) => {
     if (!voiceBaseRef.current && nlInput.trim()) {
@@ -167,6 +189,7 @@ function CatatPageContent() {
       };
 
       setDrafts(revalidateDraftBatch(data.drafts, products, records));
+      setLastParsedInput(nlInput.trim());
       setParseMeta({
         engine: data.engine,
         mode: data.mode ?? "local-only",
@@ -269,17 +292,22 @@ function CatatPageContent() {
 
     const newProduct = convertProductDraftToProduct(createdDraft, products);
     upsertProduct(newProduct);
-    const nextProducts = [...products, newProduct];
-    const nextDrafts = drafts.map((d) =>
-      d.tempId === tempId
-        ? {
-            ...d,
-            matchedProductId: newProduct.id,
-            detectedProductName: newProduct.name,
-          }
-        : d
-    );
-    setDrafts(revalidateDraftBatch(nextDrafts, nextProducts, records));
+    const hasExisting = products.some((p) => p.id === newProduct.id);
+    const nextProducts = hasExisting
+      ? products.map((p) => (p.id === newProduct.id ? newProduct : p))
+      : [...products, newProduct];
+    setDrafts((prev) => {
+      const nextDrafts = prev.map((d) =>
+        d.tempId === tempId
+          ? {
+              ...d,
+              matchedProductId: newProduct.id,
+              detectedProductName: newProduct.name,
+            }
+          : d
+      );
+      return revalidateDraftBatch(nextDrafts, nextProducts, records);
+    });
   };
 
   const blockingErrors = hasBlockingErrors(drafts);
@@ -299,6 +327,7 @@ function CatatPageContent() {
     setSavedSummary({ count: finalized.length, date: selectedDate });
     setDrafts([]);
     setNlInput("");
+    setLastParsedInput("");
     voiceBaseRef.current = "";
     setParseMeta(null);
     setConfirmWarnings(false);
@@ -439,6 +468,18 @@ function CatatPageContent() {
               placeholder="Contoh: Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang"
               className="w-full rounded-xl border border-neutral-200/90 bg-[#FBFBFD] px-4 py-3 text-sm leading-relaxed text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-amber-700 transition-colors"
             />
+
+            {/* Petunjuk untuk cerita panjang / satuan kompleks */}
+            {needsAiStoryParsing && !isAlreadyParsed && (
+              <div className="animate-enter rounded-xl border border-amber-200/70 bg-amber-50/40 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-950">
+                <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <span>
+                  Teks cerita / pengecualian terdeteksi — klik{" "}
+                  <strong>&ldquo;Periksa Draft&rdquo;</strong> agar AI
+                  memisahkan produk, menghitung satuan, dan memvalidasi neraca.
+                </span>
+              </div>
+            )}
 
             {/* Pratinjau Parsing Real-time */}
             {livePreviewDrafts.length > 0 && (
@@ -612,7 +653,9 @@ function CatatPageContent() {
                 )}
                 {parseMeta.mode === "ai-hybrid"
                   ? `Ekstraksi ${parseMeta.engine} · Validasi deterministik`
-                  : "Parser lokal deterministik"}
+                  : parseMeta.mode === "local-fallback"
+                    ? "Parser lokal (AI sedang sibuk/offline)"
+                    : "Parser lokal deterministik"}
               </span>
             )}
           </div>

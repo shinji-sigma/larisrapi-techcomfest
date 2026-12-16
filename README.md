@@ -17,18 +17,19 @@ Penjual roti dan jajanan harian (3–10 jenis produk) sering menghadapi dua kebo
 **LarisRapi** menyelesaikannya dengan pendekatan **Hybrid AI Extractor + Deterministic Core**:
 - **Input secepat mengirim chat**: ketik bahasa sehari-hari (*"Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang"*), **input suara (`id-ID`)**, atau form manual.
 - **Wajib Pemeriksaan & Koreksi Draft**: tidak ada angka yang langsung tersimpan tanpa review dan validasi neraca stok (`terjual + dibagikan + terbuang <= dibuat`).
-- **100% Perhitungan Deterministik di Kode**: neraca stok, estimasi biaya barang terbuang (hanya jika HPP per unit tersedia), status stok habis sebelum tutup, dan **saran acuan produksi besok** dihitung secara deterministik & transparan (bukan tebakan AI), teruji oleh 22 unit test otomatis.
+- **100% Perhitungan Deterministik di Kode**: neraca stok, estimasi biaya barang terbuang (hanya jika HPP per unit tersedia), status stok habis sebelum tutup, laporan keuangan/limbah, dan **saran acuan produksi besok** dihitung secara deterministik & transparan (bukan tebakan AI), teruji oleh 39 unit test otomatis.
 
 ---
 
 ## Fitur Utama
 
 1. **Kondisi Awal Bersih + Simulasi 7 Hari 1-Klik (`/`)** — tanpa login wajib, ruang data terisolasi otomatis di browser masing-masing pengguna, lengkap dengan **Ekspor/Impor JSON**.
-2. **Pencatatan Bahasa Sehari-hari, Suara & Manual + Review Draft (`/catat`)** — *live preview* responsif, penanda angka hasil kalkulasi `'sisanya'`, validasi angka ketat, serta integrasi **Gemini 3.5 Flash Lite** (opsional) dengan *fallback* otomatis ke parser lokal deterministik.
-3. **Dashboard Harian & Bar Komposisi Interaktif (`/`)** — ringkasan angka `tabular-nums`, bar komposisi per produk interaktif saat di-hover/klik, sorotan stok habis sebelum tutup, dan estimasi biaya terbuang berdasarkan cakupan HPP.
+2. **Pencatatan Bahasa Sehari-hari, Suara & Manual + Review Draft (`/catat`)** — ekstraksi cerita bebas/WhatsApp & konversi satuan (`lusin`, `kodi`, `loyang`), dukungan `"semua terjual habis"` (termasuk pengecualian `"kecuali ..."`), penjelasan AI 1 kalimat, penanda angka hasil kalkulasi `'sisanya'`, validasi angka ketat, serta integrasi **Gemini 3.5 Flash Lite** (opsional) dengan *retry* & *fallback* otomatis ke parser lokal deterministik.
+3. **Dashboard Harian, Bar Komposisi & Asisten Strategi AI (`/`)** — ringkasan angka `tabular-nums`, bar komposisi per produk interaktif saat di-hover/klik, sorotan stok habis sebelum tutup, estimasi biaya terbuang berdasarkan cakupan HPP, serta **Asisten Strategi AI** (3 aksi besok + draf promo WhatsApp siap salin) dan **Drawer Tanya AI** berbasis data deterministik.
 4. **Rencana Produksi Besok Deterministik + Cetak Dapur & CSV (`/rencana-besok`)** — *Weighted Moving Average* 7 hari, *stockout boost* (+10–15%), pengurangan saat *waste* > 15%, guardrail ±25%, penjelasan rumus terbuka, kontrol stepper taktil, **Cetak Daftar Dapur**, dan **Unduh CSV**.
 5. **Riwayat & Tren 7/14 Hari + Ekspor CSV (`/riwayat`)** — grafik tren, efisiensi jual, filter per produk, dan ekspor CSV siap buka di Excel.
-6. **Kelola Produk & HPP Opsional (`/produk`)** — master produk, alias parser kata kunci harian, acuan awal, dan biaya/unit opsional.
+6. **Laporan Usaha & Limbah 7/30/90 Hari + Cetak/PDF (`/laporan`)** — estimasi omzet, laba kotor (hanya menghitung produk yang memiliki harga jual **dan** HPP), kerugian limbah, grafik Recharts, ekspor CSV, cetak/PDF, serta ringkasan Asisten Strategi AI.
+7. **Kelola Produk & Pembuat Produk Otomatis AI (`/produk`)** — tambah produk otomatis dari **1 kata/teks**, **foto daftar harga (Gemini Vision)**, atau **file CSV/Excel** lengkap dengan alias parser otomatis anti-bentrok, acuan awal, dan HPP opsional.
 
 ---
 
@@ -62,7 +63,7 @@ Disarankan menjalankan `npm run start` di balik **PM2** (`pm2 start npm --name l
 ## Pengujian & Verifikasi
 
 ```bash
-npm test          # 22 unit test engine deterministik (Vitest)
+npm test          # 39 unit test engine deterministik (Vitest)
 npm run typecheck # Pengecekan tipe TypeScript
 npm run build     # Build produksi Next.js
 ```

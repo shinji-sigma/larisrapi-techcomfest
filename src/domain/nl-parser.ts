@@ -80,6 +80,30 @@ function extractTime(segment: string): {
   time: string | null;
   cleanedSegment: string;
 } {
+  // Tangkap pola "setengah 3 sore" -> 14:30, "setengah 10 pagi" -> 09:30
+  const halfRegex =
+    /\b(?:(?:jam|pukul|pk\.?)\s*)?setengah\s+(\d{1,2})(?:\s*(wib|wita|wit|pagi|siang|sore|malam))?\b/i;
+  const halfMatch = segment.match(halfRegex);
+  if (halfMatch) {
+    let hour = Number(halfMatch[1]);
+    const period = (halfMatch[2] ?? "").toLowerCase();
+    if (
+      (period === "siang" || period === "sore" || period === "malam") &&
+      hour >= 1 &&
+      hour <= 11
+    ) {
+      hour += 12;
+    } else if (period === "malam" && hour === 12) {
+      hour = 0;
+    }
+    hour = (hour - 1 + 24) % 24;
+    const formatted = `${String(hour).padStart(2, "0")}:30`;
+    return {
+      time: formatted,
+      cleanedSegment: segment.replace(halfMatch[0], " "),
+    };
+  }
+
   // Tangkap pola "jam 14.30", "pukul 15:00", "jam 14", "pk 13.15"
   const timeRegex =
     /\b(?:jam|pukul|pk\.?)\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(?:wib|wita|wit|pagi|siang|sore|malam))?\b/i;
@@ -92,10 +116,14 @@ function extractTime(segment: string): {
   const minute = match[2] ? Number(match[2]) : 0;
   const lowerFull = match[0].toLowerCase();
 
-  if ((lowerFull.includes("siang") || lowerFull.includes("sore")) && hour >= 1 && hour <= 11) {
+  if (
+    (lowerFull.includes("siang") || lowerFull.includes("sore") || lowerFull.includes("malam")) &&
+    hour >= 1 &&
+    hour <= 11
+  ) {
     hour += 12;
-  } else if (lowerFull.includes("malam") && hour >= 1 && hour <= 11) {
-    hour += 12;
+  } else if (lowerFull.includes("malam") && hour === 12) {
+    hour = 0;
   }
 
   if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
@@ -107,6 +135,13 @@ function extractTime(segment: string): {
   }
 
   return { time: null, cleanedSegment: segment };
+}
+
+function normalizeUnitsInText(text: string): string {
+  return text
+    .replace(/\bsetengah\s+lusin\b/gi, "6 pcs")
+    .replace(/\b(\d+)\s+lusin\b/gi, (_, n: string) => `${Number(n) * 12} pcs`)
+    .replace(/\b(\d+)\s+kodi\b/gi, (_, n: string) => `${Number(n) * 20} pcs`);
 }
 
 function extractMetric(
@@ -199,13 +234,13 @@ export function parseNaturalLanguageToDrafts(
 
   segments.forEach((segment, index) => {
     const { time: soldOutTime, cleanedSegment } = extractTime(segment);
-    const working = normalizeText(cleanedSegment);
+    const working = normalizeUnitsInText(normalizeText(cleanedSegment));
     const productMatch = matchProductInSegment(working, products);
 
     // Tangani kalimat global seperti "semua terjual habis", "semua barang ludes", "habis semua hari ini"
     const isAllProductsSoldOut =
       !productMatch.product &&
-      /\b(?:semua(?:\s+(?:barang|produk|dagangan|roti|jajanan))?\s+(?:terjual\s+habis|habis\s+terjual|laku\s+habis|habis\s+semua|ludes|habis)|(?:terjual\s+habis|habis\s+terjual|ludes)\s+semua)\b/i.test(
+      /\b(?:semua(?:\s+(?:barang|produk|dagangan|roti|jajanan))?\s+(?:terjual\s+habis|habis\s+terjual|laku\s+habis|habis\s+semua|ludes|habis)|(?:terjual\s+habis|habis\s+terjual|habis|ludes|laku)\s+semua)\b/i.test(
         working
       );
 
@@ -239,6 +274,7 @@ export function parseNaturalLanguageToDrafts(
     let producedQty = extractProducedQty(working, productMatch.matchedTerm);
     let soldQty = extractMetric(working, [
       "terjual",
+      "kejual",
       "laku",
       "jual",
       "dibeli",
@@ -255,6 +291,8 @@ export function parseNaturalLanguageToDrafts(
       "dimakan",
       "konsumsi",
       "sedekah",
+      "buat tetangga",
+      "untuk tetangga",
     ]);
     let wastedQty = extractMetric(working, [
       "dibuang",
@@ -262,7 +300,11 @@ export function parseNaturalLanguageToDrafts(
       "buang",
       "basi",
       "rusak",
+      "gosong",
+      "jatuh",
+      "cacat",
       "gagal",
+      "hancur",
       "waste",
       "tidak laku",
     ]);
@@ -307,15 +349,19 @@ export function parseNaturalLanguageToDrafts(
         inferredFields.push("soldQty");
       }
 
-      if (remainderWasted && wastedQty === null) {
-        const knownOut = (soldQty ?? 0) + (sharedQty ?? 0);
+      if (remainderWasted && wastedQty === null && soldQty !== null) {
+        const knownOut = soldQty + (sharedQty ?? 0);
         wastedQty = Math.max(0, producedQty - knownOut);
         inferredFields.push("wastedQty");
-      } else if (remainderShared && sharedQty === null) {
-        const knownOut = (soldQty ?? 0) + (wastedQty ?? 0);
+      } else if (remainderShared && sharedQty === null && soldQty !== null) {
+        const knownOut = soldQty + (wastedQty ?? 0);
         sharedQty = Math.max(0, producedQty - knownOut);
         inferredFields.push("sharedQty");
-      } else if (remainderSold && soldQty === null) {
+      } else if (
+        remainderSold &&
+        soldQty === null &&
+        (sharedQty !== null || wastedQty !== null)
+      ) {
         const knownOut = (sharedQty ?? 0) + (wastedQty ?? 0);
         soldQty = Math.max(0, producedQty - knownOut);
         inferredFields.push("soldQty");

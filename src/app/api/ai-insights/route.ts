@@ -7,7 +7,11 @@ import {
 } from "@/domain/ai-context";
 import type { ReportPeriodDays } from "@/domain/financial-report";
 import { DailyRecordSchema, ProductSchema } from "@/domain/types";
-import { callGeminiJson, getGeminiConfig } from "@/server/gemini";
+import {
+  callGeminiJson,
+  getGeminiConfig,
+  parseJsonBody,
+} from "@/server/gemini";
 
 const InsightsRequestSchema = z.object({
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -17,20 +21,20 @@ const InsightsRequestSchema = z.object({
 });
 
 const InsightsResponseSchema = z.object({
-  headline: z.string().min(1),
-  summary: z.string().min(1),
+  headline: z.string().trim().min(1),
+  summary: z.string().trim().min(1),
   actions: z
     .array(
       z.object({
-        title: z.string().min(1),
-        detail: z.string().min(1),
+        title: z.string().trim().min(1),
+        detail: z.string().trim().min(1),
         category: z.enum(["waste", "stockout", "profit", "promo"]),
       })
     )
     .min(1),
   whatsappPromo: z.object({
-    targetProduct: z.string().min(1),
-    message: z.string().min(1),
+    targetProduct: z.string().trim().min(1),
+    message: z.string().trim().min(1),
   }),
 });
 
@@ -68,8 +72,15 @@ const GEMINI_INSIGHTS_SCHEMA = {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = InsightsRequestSchema.safeParse(body);
+    const bodyResult = await parseJsonBody(request);
+    if (!bodyResult.ok) {
+      return NextResponse.json(
+        { error: "Format JSON tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const parsed = InsightsRequestSchema.safeParse(bodyResult.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Payload tidak valid" },
@@ -89,14 +100,14 @@ export async function POST(request: Request) {
     if (cfg && context.periodReport.totalProduced > 0) {
       try {
         const systemPrompt = [
-          "Anda adalah konsultan bisnis UMKM bakery & jajanan harian Indonesia yang praktis, ramah, dan tajam.",
+          "Anda adalah konsultan bisnis UMKM bakery, jajanan, dan warung harian Indonesia yang praktis, ramah, dan tajam.",
           "Tugas Anda menganalisis data toko yang SUDAH DIHITUNG SECARA DETERMINISTIK oleh sistem dan menyusun rekomendasi bisnis yang langsung bisa dieksekusi besok pagi.",
           "ATURAN KETAT:",
-          "1. Gunakan HANYA angka, nama produk, jam habis, dan catatan yang ada di JSON konteks. DILARANG KERAS mengarang angka baru atau mengubah rekomendasi jumlah produksi (recommendedTomorrow).",
-          "2. Jika suatu produk memiliki costPerUnit = null atau estimatedGrossProfit = null, jangan mengarang nominal laba/ruginya; sebutkan secara jujur bahwa HPP perlu dilengkapi.",
-          "3. Tulis headline (maks. 16 kata), summary (2 kalimat padat), dan tepat 3 actions yang sangat konkret (mis. penjadwalan 2 kloter goreng, promo bundling sore sebelum jam tutup, penyesuaian stok sesuai recommendedTomorrow).",
-          "4. Buat 1 whatsappPromo yang hangat, natural khas penjual jajanan Indonesia (siap copy-paste ke Status WA / Grup WA pelanggan) untuk mendorong penjualan produk yang rawan terbuang atau dipasangkan dengan produk terlaris. Tanpa placeholder [NAMA TOKO] yang kaku.",
-          "5. Gunakan Bahasa Indonesia alami, ringkas, tanpa jargon korporat berlebihan.",
+          "1. Gunakan HANYA angka, nama produk, jam habis, dan catatan yang ada di JSON konteks. DILARANG KERAS mengarang angka baru atau mengubah rekomendasi jumlah produksi (recommendedTomorrow). Untuk persentase, baca field *Pct (mis. sellThroughPct, wasteRatePct) yang sudah berbentuk persen — jangan dikali atau dibagi 100 lagi.",
+          "2. Jika suatu produk memiliki HPP kosong atau estimasi laba/biaya terbuang kosong, DILARANG mengarang nominal laba/rugi (jangan menyamakan omzet dengan laba!); sebutkan secara jujur bahwa HPP perlu dilengkapi dan ikuti accountingNote jika total laba/biaya terbuang belum mencakup semua produk.",
+          "3. Tulis headline (maks. 16 kata), summary (2 kalimat padat), dan tepat 3 actions yang BERBEDA & tidak saling mengulang (mis. 1 aksi tekan limbah/promo sore, 1 aksi tambah batch/kloter produk yang habis awal, 1 aksi lengkapi HPP atau bundling/optimasi profit).",
+          "4. Buat 1 whatsappPromo yang hangat, natural khas penjual jajanan Indonesia (siap copy-paste ke Status WA / Grup WA pelanggan). PRIORITASKAN mempromosikan produk dengan limbah terbesar (highestWaste) bila rasio terbuangnya tinggi — boleh dipasangkan sebagai paket hemat bersama produk terlaris — agar tidak mempromosikan produk yang sudah selalu habis duluan. Tanpa placeholder kaku seperti [NAMA TOKO] atau [ALAMAT].",
+          "5. Gunakan Bahasa Indonesia alami, teks polos tanpa tanda bintang Markdown (**), dan JANGAN menyebut nama field teknis JSON seperti 'costPerUnit', 'null', 'recommendedTomorrow', atau 'soldOutDays'.",
         ].join("\n");
 
         const userPrompt = `Konteks data toko (deterministik):\n${JSON.stringify(context)}`;
@@ -106,7 +117,7 @@ export async function POST(request: Request) {
           userPrompt,
           responseSchema: GEMINI_INSIGHTS_SCHEMA,
           temperature: 0.35,
-          timeoutMs: 20000,
+          timeoutMs: 24000,
         });
 
         const validated = InsightsResponseSchema.safeParse(rawAi);
@@ -117,6 +128,7 @@ export async function POST(request: Request) {
         return NextResponse.json({
           engine: model,
           mode: "ai-gemini",
+          fallbackReason: null,
           insights: {
             ...validated.data,
             actions: validated.data.actions.slice(0, 3),
@@ -136,6 +148,10 @@ export async function POST(request: Request) {
     return NextResponse.json({
       engine: "deterministic-advisor",
       mode: "deterministic-fallback",
+      fallbackReason:
+        context.periodReport.totalProduced === 0
+          ? "Belum ada data produksi pada periode ini"
+          : "GEMINI_API_KEY belum dikonfigurasi",
       insights: buildDeterministicInsightsFallback(context),
     });
   } catch {

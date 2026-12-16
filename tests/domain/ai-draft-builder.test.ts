@@ -149,4 +149,169 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
     expect(localDrafts).toHaveLength(4);
     expect(localDrafts.every((d) => d.soldOutBeforeClose && d.soldQty === d.producedQty)).toBe(true);
   });
+
+  it("menangani pengecualian 'semua terjual habis kecuali donat sisa 3 dibuang' tanpa duplikat", () => {
+    const drafts = buildDraftsFromAiExtraction(
+      [
+        {
+          productId: null,
+          detectedProductName: "semua produk",
+          applyToAllActive: true,
+          producedQty: null,
+          soldQty: null,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: true,
+          soldOutBeforeClose: true,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "semua terjual habis",
+        },
+        {
+          productId: "prod-donat",
+          detectedProductName: "donat",
+          applyToAllActive: false,
+          producedQty: null,
+          soldQty: null,
+          sharedQty: null,
+          wastedQty: 3,
+          remainderTarget: "sold",
+          soldOutAll: false,
+          soldOutBeforeClose: false,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "kecuali donat sisa 3 dibuang",
+        },
+      ],
+      "semua terjual habis kecuali donat sisa 3 dibuang",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    );
+
+    expect(drafts).toHaveLength(4);
+    const donat = drafts.find((d) => d.matchedProductId === "prod-donat");
+    expect(donat?.producedQty).toBe(40);
+    expect(donat?.wastedQty).toBe(3);
+    expect(donat?.soldQty).toBe(37);
+    expect(donat?.soldOutBeforeClose).toBe(false);
+    expect(drafts.some((d) => d.issues.some((i) => i.code === "DUPLICATE_IN_BATCH"))).toBe(false);
+  });
+
+  it("tidak salah mencocokkan varian berbeda ('Donat Keju', 'Puding Coklat') namun meloloskan typo ('dnat', 'risolles')", () => {
+    const drafts = buildDraftsFromAiExtraction(
+      [
+        {
+          productId: "prod-donat",
+          detectedProductName: "Donat Keju",
+          applyToAllActive: false,
+          producedQty: 15,
+          soldQty: 12,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: false,
+          soldOutBeforeClose: false,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "donat keju 15 laku 12",
+        },
+        {
+          productId: null,
+          detectedProductName: "Puding Coklat",
+          applyToAllActive: false,
+          producedQty: 10,
+          soldQty: 8,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: false,
+          soldOutBeforeClose: false,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "puding coklat 10 laku 8",
+        },
+        {
+          productId: "prod-donat",
+          detectedProductName: "dnat",
+          applyToAllActive: false,
+          producedQty: 20,
+          soldQty: 18,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: false,
+          soldOutBeforeClose: false,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "dnat 20 laku 18",
+        },
+      ],
+      "donat keju, puding coklat, dnat",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    );
+
+    expect(drafts[0].matchedProductId).toBeNull();
+    expect(drafts[1].matchedProductId).toBeNull();
+    expect(drafts[2].matchedProductId).toBe("prod-donat");
+  });
+
+  it("tidak mengisi wastedQty=40 saat soldQty masih null pada 'Buat 40 donat, sisanya dibuang'", () => {
+    const drafts = buildDraftsFromAiExtraction(
+      [
+        {
+          productId: "prod-donat",
+          detectedProductName: "Donat Gula",
+          applyToAllActive: false,
+          producedQty: 40,
+          soldQty: null,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "wasted",
+          soldOutAll: false,
+          soldOutBeforeClose: false,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "Buat 40 donat, sisanya dibuang",
+        },
+      ],
+      "Buat 40 donat, sisanya dibuang",
+      "2026-12-16",
+      seed.products,
+      seed.records
+    );
+
+    expect(drafts[0].soldQty).toBeNull();
+    expect(drafts[0].wastedQty).toBeNull();
+  });
+
+  it("mengembalikan array kosong jika applyToAllActive tetapi katalog produk kosong", () => {
+    const drafts = buildDraftsFromAiExtraction(
+      [
+        {
+          productId: null,
+          detectedProductName: "Semua Produk",
+          applyToAllActive: true,
+          producedQty: null,
+          soldQty: null,
+          sharedQty: null,
+          wastedQty: null,
+          remainderTarget: "none",
+          soldOutAll: true,
+          soldOutBeforeClose: true,
+          soldOutTime: null,
+          notes: null,
+          rawSegment: "semua terjual habis",
+        },
+      ],
+      "semua terjual habis",
+      "2026-12-16",
+      [],
+      []
+    );
+    expect(drafts).toHaveLength(0);
+  });
 });

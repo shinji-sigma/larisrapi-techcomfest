@@ -50,6 +50,9 @@ function readFileAsBase64Image(
           reject(new Error("Canvas tidak tersedia"));
           return;
         }
+        // Isi latar putih agar PNG transparan tidak berubah menjadi hitam saat dikonversi ke JPEG
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         const compressedUrl = canvas.toDataURL("image/jpeg", 0.82);
         const base64 = compressedUrl.split(",")[1] ?? "";
@@ -63,6 +66,10 @@ function readFileAsBase64Image(
     };
     reader.readAsDataURL(file);
   });
+}
+
+interface EditableProductDraft extends ProductDraftItem {
+  aliasesText: string;
 }
 
 export function AiProductImporter({
@@ -81,13 +88,14 @@ export function AiProductImporter({
     name: string;
     csvText: string;
     rowCount: number;
+    truncated: boolean;
   } | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [engineLabel, setEngineLabel] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<ProductDraftItem[]>([]);
+  const [drafts, setDrafts] = useState<EditableProductDraft[]>([]);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const tableInputRef = useRef<HTMLInputElement | null>(null);
@@ -134,12 +142,19 @@ export function AiProductImporter({
         throw new Error("File CSV/Excel tidak memiliki isi.");
       }
 
-      // Batasi 80 baris pertama agar respons AI cepat & stabil
-      const trimmedCsv = lines.slice(0, 80).join("\n");
+      // Batasi 80 baris pertama dan 38.000 karakter agar respons AI cepat & stabil
+      const slicedLines = lines.slice(0, 80);
+      let trimmedCsv = slicedLines.join("\n");
+      let truncated = lines.length > 80;
+      if (trimmedCsv.length > 38000) {
+        trimmedCsv = trimmedCsv.slice(0, 38000);
+        truncated = true;
+      }
       setSelectedTable({
         name: file.name,
         csvText: trimmedCsv,
         rowCount: lines.length,
+        truncated,
       });
     } catch (err) {
       setError(
@@ -177,18 +192,43 @@ export function AiProductImporter({
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         error?: string;
         engine?: string;
+        mode?: string;
         aiSummary?: string;
         drafts?: ProductDraftItem[];
-      };
-
-      if (!res.ok) {
-        throw new Error(data.error || "Gagal memproses produk dengan AI.");
+      } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        // Respons non-JSON (mis. halaman error reverse proxy 413/502/503)
       }
 
-      setDrafts(data.drafts ?? []);
+      if (!res.ok) {
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        if (res.status === 413) {
+          throw new Error("Ukuran foto/file terlalu besar. Coba file yang lebih kecil.");
+        }
+        if (res.status === 429) {
+          throw new Error(
+            "Server AI sedang sibuk (batas permintaan). Tunggu beberapa detik lalu coba lagi."
+          );
+        }
+        throw new Error(
+          `Gagal memproses produk dengan AI (HTTP ${res.status}). Coba ulangi beberapa saat lagi.`
+        );
+      }
+
+      setDrafts(
+        (data.drafts ?? []).map((d) => ({
+          ...d,
+          aliasesText: d.aliases.join(", "),
+        }))
+      );
       setAiSummary(data.aiSummary ?? null);
       setEngineLabel(data.engine ?? null);
     } catch (err) {
@@ -200,7 +240,7 @@ export function AiProductImporter({
 
   const updateDraft = (
     tempId: string,
-    patch: Partial<ProductDraftItem>
+    patch: Partial<EditableProductDraft>
   ) => {
     setDrafts((prev) =>
       prev.map((d) => (d.tempId === tempId ? { ...d, ...patch } : d))
@@ -214,9 +254,29 @@ export function AiProductImporter({
   const handleConfirmSave = () => {
     const valid = drafts.filter((d) => d.name.trim().length > 0);
     if (valid.length === 0) return;
-    const finalized = valid.map((d) =>
-      convertProductDraftToProduct(d, existingProducts)
-    );
+    const finalized = valid.map((d) => {
+      const parsedAliases = Array.from(
+        new Set(
+          d.aliasesText
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean)
+        )
+      );
+      return convertProductDraftToProduct(
+        {
+          tempId: d.tempId,
+          name: d.name,
+          aliases: parsedAliases,
+          unit: d.unit,
+          costPerUnit: d.costPerUnit,
+          sellingPrice: d.sellingPrice,
+          defaultBatchQty: d.defaultBatchQty,
+          existingProductId: d.existingProductId,
+        },
+        existingProducts
+      );
+    });
     onSaveProducts(finalized);
     setDrafts([]);
     setAiSummary(null);
@@ -386,7 +446,9 @@ export function AiProductImporter({
                     {selectedTable.name}
                   </p>
                   <p className="text-[11px] text-neutral-500 tabular">
-                    {selectedTable.rowCount} baris terbaca · siap dipetakan AI
+                    {selectedTable.truncated
+                      ? `Menampilkan 80 dari ${selectedTable.rowCount} baris · siap dipetakan AI`
+                      : `${selectedTable.rowCount} baris terbaca · siap dipetakan AI`}
                   </p>
                 </div>
               </div>
@@ -588,13 +650,10 @@ export function AiProductImporter({
                   </label>
                   <input
                     type="text"
-                    value={item.aliases.join(", ")}
+                    value={item.aliasesText}
                     onChange={(e) =>
                       updateDraft(item.tempId, {
-                        aliases: e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
+                        aliasesText: e.target.value,
                       })
                     }
                     className="w-full rounded-lg border border-neutral-200/90 bg-white px-2.5 py-1 text-xs text-neutral-700"

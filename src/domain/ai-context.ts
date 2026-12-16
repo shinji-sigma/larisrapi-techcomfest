@@ -7,6 +7,10 @@ import { addDays, formatPercent, formatRupiah } from "./formatting";
 import { computeAllRecommendations } from "./recommendation-engine";
 import type { DailyRecord, Product } from "./types";
 
+function toPct1(ratio: number): number {
+  return Number((ratio * 100).toFixed(1));
+}
+
 export interface StoreAiContext {
   anchorDate: string;
   tomorrowDate: string;
@@ -19,7 +23,9 @@ export interface StoreAiContext {
     totalShared: number;
     totalWasted: number;
     sellThroughRate: number;
+    sellThroughPct: number;
     wasteRate: number;
+    wasteRatePct: number;
     estimatedWasteCost: number | null;
     soldOutProducts: Array<{ name: string; soldOutTime: string | null }>;
   };
@@ -27,30 +33,49 @@ export interface StoreAiContext {
     recordedDays: number;
     totalProduced: number;
     totalSold: number;
+    totalShared: number;
     totalWasted: number;
     sellThroughRate: number;
+    sellThroughPct: number;
     wasteRate: number;
+    wasteRatePct: number;
     estimatedRevenue: number | null;
     estimatedGrossProfit: number | null;
+    profitCoveredProducts: number;
     profitMissingProducts: number;
     estimatedWasteCost: number | null;
+    wasteCostCoveredProducts: number;
+    wasteCostMissingProducts: number;
+    accountingNote: string;
     topSelling: { name: string; soldQty: number; revenue: number | null } | null;
     highestWaste: {
       name: string;
       wastedQty: number;
       wasteRate: number;
+      wasteRatePct: number;
       wasteCost: number | null;
     } | null;
+  };
+  estimatedTomorrowBatchCost: {
+    coveredTotalCost: number | null;
+    coveredProducts: number;
+    missingCostProducts: number;
   };
   productsBreakdown: Array<{
     name: string;
     unit: string;
     costPerUnit: number | null;
     sellingPrice: number | null;
+    producedQty: number;
     soldQty: number;
+    sharedQty: number;
     wastedQty: number;
+    sellThroughPct: number;
     wasteRate: number;
+    wasteRatePct: number;
     soldOutDays: number;
+    estimatedRevenue: number | null;
+    estimatedWasteCost: number | null;
     estimatedGrossProfit: number | null;
     recommendedTomorrow: number;
     recommendationReason: string;
@@ -95,23 +120,51 @@ export function buildStoreAiContext(
 
   const activeProducts = products.filter((p) => p.isActive);
 
+  let tomorrowCostSum = 0;
+  let tomorrowCovered = 0;
+  let tomorrowMissing = 0;
+
   const productsBreakdown = activeProducts.map((p) => {
     const perf = perfByProduct.get(p.id);
     const rec = recByProduct.get(p.id);
+    const recommendedTomorrow = rec?.recommendedQty ?? p.defaultBatchQty;
+
+    if (p.costPerUnit !== null) {
+      tomorrowCostSum += p.costPerUnit * recommendedTomorrow;
+      tomorrowCovered += 1;
+    } else {
+      tomorrowMissing += 1;
+    }
+
     return {
       name: p.name,
       unit: p.unit,
       costPerUnit: p.costPerUnit,
       sellingPrice: p.sellingPrice,
+      producedQty: perf?.producedQty ?? 0,
       soldQty: perf?.soldQty ?? 0,
+      sharedQty: perf?.sharedQty ?? 0,
       wastedQty: perf?.wastedQty ?? 0,
+      sellThroughPct: toPct1(perf?.sellThroughRate ?? 0),
       wasteRate: perf?.wasteRate ?? 0,
+      wasteRatePct: toPct1(perf?.wasteRate ?? 0),
       soldOutDays: perf?.soldOutDays ?? 0,
+      estimatedRevenue: perf?.estimatedRevenue ?? null,
+      estimatedWasteCost: perf?.estimatedWasteCost ?? null,
       estimatedGrossProfit: perf?.estimatedGrossProfit ?? null,
-      recommendedTomorrow: rec?.recommendedQty ?? p.defaultBatchQty,
+      recommendedTomorrow,
       recommendationReason: rec?.explanation ?? "",
     };
   });
+
+  const missingCostNames = activeProducts
+    .filter((p) => p.costPerUnit === null)
+    .map((p) => p.name);
+
+  const accountingNote =
+    missingCostNames.length > 0
+      ? `Estimasi laba kotor dan biaya terbuang HANYA menghitung produk yang memiliki HPP; belum termasuk ${missingCostNames.join(", ")} karena HPP-nya belum diisi.`
+      : "Seluruh produk aktif telah memiliki HPP sehingga estimasi laba kotor dan biaya terbuang sudah lengkap.";
 
   const recentNotes = records
     .filter((r) => r.notes && r.date >= report.startDate && r.date <= anchorDate)
@@ -135,7 +188,9 @@ export function buildStoreAiContext(
       totalShared: daily.totalShared,
       totalWasted: daily.totalWasted,
       sellThroughRate: daily.overallSellThroughRate,
+      sellThroughPct: toPct1(daily.overallSellThroughRate),
       wasteRate: daily.overallWasteRate,
+      wasteRatePct: toPct1(daily.overallWasteRate),
       estimatedWasteCost: daily.estimatedWasteCostTotal,
       soldOutProducts: daily.perProduct
         .filter((p) => p.soldOutBeforeClose)
@@ -145,13 +200,20 @@ export function buildStoreAiContext(
       recordedDays: report.recordedDays,
       totalProduced: report.totalProduced,
       totalSold: report.totalSold,
+      totalShared: report.totalShared,
       totalWasted: report.totalWasted,
       sellThroughRate: report.sellThroughRate,
+      sellThroughPct: toPct1(report.sellThroughRate),
       wasteRate: report.wasteRate,
+      wasteRatePct: toPct1(report.wasteRate),
       estimatedRevenue: report.estimatedRevenue,
       estimatedGrossProfit: report.estimatedGrossProfit,
+      profitCoveredProducts: report.profitCoveredProducts,
       profitMissingProducts: report.profitMissingProducts,
       estimatedWasteCost: report.estimatedWasteCost,
+      wasteCostCoveredProducts: report.wasteCostCoveredProducts,
+      wasteCostMissingProducts: report.wasteCostMissingProducts,
+      accountingNote,
       topSelling: report.topSellingProduct
         ? {
             name: report.topSellingProduct.productName,
@@ -164,9 +226,15 @@ export function buildStoreAiContext(
             name: report.highestWasteProduct.productName,
             wastedQty: report.highestWasteProduct.wastedQty,
             wasteRate: report.highestWasteProduct.wasteRate,
+            wasteRatePct: toPct1(report.highestWasteProduct.wasteRate),
             wasteCost: report.highestWasteProduct.estimatedWasteCost,
           }
         : null,
+    },
+    estimatedTomorrowBatchCost: {
+      coveredTotalCost: tomorrowCovered > 0 ? tomorrowCostSum : null,
+      coveredProducts: tomorrowCovered,
+      missingCostProducts: tomorrowMissing,
     },
     productsBreakdown,
     recentNotes,
@@ -180,6 +248,41 @@ export function buildDeterministicInsightsFallback(
   ctx: StoreAiContext
 ): AiInsightsPayload {
   const { periodReport, todaySummary, productsBreakdown } = ctx;
+
+  if (periodReport.totalProduced === 0 && periodReport.totalSold === 0) {
+    return {
+      headline: `Belum ada catatan produksi dalam ${ctx.periodDays} hari terakhir.`,
+      summary:
+        ctx.activeProductCount === 0
+          ? "Katalog produk Anda masih kosong sehingga analisis omzet, limbah, dan target produksi besok belum dapat dihitung."
+          : `Ada ${ctx.activeProductCount} produk aktif terdaftar, tetapi belum ada catatan harian pada periode ${ctx.periodDays} hari ini.`,
+      actions: [
+        {
+          category: "profit",
+          title:
+            ctx.activeProductCount === 0
+              ? "Tambahkan produk pertama"
+              : "Mulai catat produksi hari ini",
+          detail:
+            ctx.activeProductCount === 0
+              ? "Buka menu Produk lalu ketik 1 kata (mis. donat), unggah foto menu, atau file CSV/Excel — alias parser dibuat otomatis."
+              : "Buka menu Catat Harian dan ketik catatan bebas seperti 'Buat 40 donat, terjual 31, sisanya dibuang' untuk mulai memantau stok.",
+        },
+        {
+          category: "promo",
+          title: "Coba simulasi demo 7 hari",
+          detail:
+            "Klik tombol 'Muat Demo' di pojok kanan atas untuk langsung melihat contoh analisis limbah, grafik omzet, dan saran produksi besok.",
+        },
+      ],
+      whatsappPromo: {
+        targetProduct: "jajanan harian",
+        message:
+          "Halo Bapak/Ibu! Jajanan segar buatan hari ini siap dipesan untuk teman kopi atau teh sore. Balas pesan ini untuk melihat menu yang tersedia dan langsung kami sisihkan ya!",
+      },
+    };
+  }
+
   const actions: AiActionItem[] = [];
 
   if (periodReport.highestWaste) {
@@ -218,7 +321,16 @@ export function buildDeterministicInsightsFallback(
     actions.push({
       category: "promo",
       title: `Dorong paket bundel bersama ${periodReport.topSelling.name}`,
-      detail: `${periodReport.topSelling.name} paling laris (${periodReport.topSelling.soldQty} unit). Pasangkan dengan produk yang masih sering tersisa sebagai paket hemat sore.`,
+      detail: `${periodReport.topSelling.name} paling laris (${periodReport.topSelling.soldQty} unit). Pasangkan dengan produk lain sebagai paket hemat sore untuk menjaga perputaran stok.`,
+    });
+  }
+
+  if (actions.length < 3) {
+    actions.push({
+      category: "waste",
+      title: "Pertahankan disiplin pencatatan harian",
+      detail:
+        "Tidak ada limbah terbuang pada periode ini. Lanjutkan pencatatan jam habis setiap hari agar saran produksi besok makin presisi.",
     });
   }
 
@@ -226,6 +338,11 @@ export function buildDeterministicInsightsFallback(
     periodReport.highestWaste?.name ??
     periodReport.topSelling?.name ??
     "jajanan harian";
+
+  const bundlePartner =
+    periodReport.topSelling && periodReport.topSelling.name !== promoTarget
+      ? ` — bisa paket hemat bareng ${periodReport.topSelling.name}`
+      : "";
 
   const headline =
     periodReport.wasteRate > 0.12
@@ -248,9 +365,7 @@ export function buildDeterministicInsightsFallback(
     actions: actions.slice(0, 3),
     whatsappPromo: {
       targetProduct: promoTarget,
-      message: `Halo Bapak/Ibu! Fresh hari ini, ${promoTarget} hangat masih tersedia terbatas sebelum tutup. Yuk pesan sekarang untuk teman teh sore — bisa paket hemat bareng ${
-        periodReport.topSelling?.name ?? "jajanan favorit lainnya"
-      }. Balas pesan ini untuk langsung kami sisihkan ya!`,
+      message: `Halo Bapak/Ibu! Fresh hari ini, ${promoTarget} hangat masih tersedia terbatas sebelum tutup. Yuk pesan sekarang untuk teman teh sore${bundlePartner}. Balas pesan ini untuk langsung kami sisihkan ya!`,
     },
   };
 }

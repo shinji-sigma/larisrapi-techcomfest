@@ -27,7 +27,9 @@ export const AiExtractionResponseSchema = z.object({
   items: z.array(AiExtractedItemSchema),
 });
 
-function sanitizeOptionalNumber(value: number | null | undefined): number | null {
+function sanitizeOptionalNumber(
+  value: number | null | undefined
+): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return null;
   }
@@ -36,7 +38,12 @@ function sanitizeOptionalNumber(value: number | null | undefined): number | null
 
 function sanitizeTime(value: string | null | undefined): string | null {
   if (!value) return null;
-  const m = value.trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  const cleaned = value
+    .trim()
+    .replace(/^(?:jam|pukul|pk\.?)\s*/i, "")
+    .replace(/\s*(?:wib|wita|wit)\s*$/i, "")
+    .trim();
+  const m = cleaned.match(/^(\d{1,2})[:.](\d{2})$/);
   if (!m) return null;
   const hh = Number(m[1]);
   const mm = Number(m[2]);
@@ -44,36 +51,147 @@ function sanitizeTime(value: string | null | undefined): string | null {
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
+const MATCH_STOPWORDS = new Set([
+  "yang",
+  "dan",
+  "atau",
+  "di",
+  "ke",
+  "dari",
+  "untuk",
+  "buat",
+  "ini",
+  "itu",
+  "hari",
+  "pagi",
+  "siang",
+  "sore",
+  "malam",
+  "tadi",
+  "pcs",
+  "buah",
+  "biji",
+  "potong",
+  "bungkus",
+  "bks",
+  "kaleng",
+  "botol",
+  "cup",
+  "gelas",
+  "kotak",
+  "box",
+  "boks",
+  "loyang",
+  "lusin",
+  "kodi",
+  "pack",
+  "pak",
+  "porsi",
+  "unit",
+  "semua",
+  "total",
+  "batch",
+  "kloter",
+]);
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+function tokenizeWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !MATCH_STOPWORDS.has(w) && !/^\d+$/.test(w));
+}
+
+/**
+ * Mencegah AI mencocokkan varian/jenis produk berbeda yang hanya berbagi 1 kata
+ * (mis. "Donat Keju" -> "Donat Gula", "Puding Coklat" -> "Roti Cokelat"),
+ * sambil tetap meloloskan typo wajar (mis. "dnat" -> "Donat", "risolles" -> "Risoles").
+ */
+function hasConflictingVariantWord(
+  detectedName: string,
+  product: Product
+): boolean {
+  const detectedTokens = tokenizeWords(detectedName);
+  if (detectedTokens.length < 2) return false;
+
+  const productTokens = new Set<string>();
+  for (const term of [product.name, ...product.aliases]) {
+    for (const tok of tokenizeWords(term)) {
+      productTokens.add(tok);
+    }
+  }
+  const prodTokArr = Array.from(productTokens);
+  if (prodTokArr.length === 0) return false;
+
+  for (const tok of detectedTokens) {
+    const maxDist = tok.length <= 3 ? 0 : tok.length <= 5 ? 1 : 2;
+    const isClose = prodTokArr.some((pt) => levenshtein(tok, pt) <= maxDist);
+    if (!isClose) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function matchProductByNameOrId(
   item: AiExtractedItem,
   products: Product[]
 ): Product | null {
+  const needle = item.detectedProductName.trim().toLowerCase();
+
   if (item.productId) {
     const exactId = products.find((p) => p.id === item.productId);
-    if (exactId) return exactId;
+    if (exactId) {
+      // Jika nama yang terdeteksi mengandung kata varian berbeda (mis. "donat keju"),
+      // jangan paksa cocok ke "Donat Gula" agar user bisa klik "Buat dengan AI".
+      if (needle && hasConflictingVariantWord(needle, exactId)) {
+        const exactOther = products.find((p) =>
+          [p.name, ...p.aliases].some((t) => t.trim().toLowerCase() === needle)
+        );
+        return exactOther ?? null;
+      }
+      return exactId;
+    }
   }
 
-  const needle = item.detectedProductName.trim().toLowerCase();
   if (!needle) return null;
 
+  // Hanya cocokkan persis ke nama atau alias (tanpa substring longgar)
   for (const p of products) {
     const terms = [p.name, ...p.aliases].map((t) => t.trim().toLowerCase());
     if (terms.includes(needle)) return p;
   }
 
-  for (const p of products) {
-    const terms = [p.name, ...p.aliases].map((t) => t.trim().toLowerCase());
-    if (terms.some((t) => t && (needle.includes(t) || t.includes(needle)))) {
-      return p;
-    }
-  }
-
   return null;
+}
+
+function addInferred(list: string[], field: string): void {
+  if (!list.includes(field)) {
+    list.push(field);
+  }
 }
 
 /**
  * Mengubah ekstraksi terstruktur dari AI menjadi DraftRecordItem,
- * mendukung ekspansi "semua terjual habis" ke seluruh produk aktif,
+ * mendukung ekspansi "semua terjual habis" (termasuk pengecualian "kecuali ..."),
  * serta tetap menjalankan kalkulasi "sisanya" dan validasi neraca stok
  * secara 100% deterministik di kode.
  */
@@ -87,16 +205,38 @@ export function buildDraftsFromAiExtraction(
   const drafts: DraftRecordItem[] = [];
   const activeProducts = products.filter((p) => p.isActive);
 
+  // Deteksi apakah ada perintah global "semua terjual habis" beserta pengecualian produk spesifik
+  const globalItems = items.filter((i) => i.applyToAllActive);
+  const specificItems = items.filter((i) => !i.applyToAllActive);
+  const hasGlobalSoldOut = globalItems.some((i) => i.soldOutAll);
+
+  const explicitProductIds = new Set<string>();
+  for (const item of specificItems) {
+    const matched = matchProductByNameOrId(item, products);
+    if (matched) explicitProductIds.add(matched.id);
+  }
+
+  const expandedGlobalIds = new Set<string>();
+
   items.forEach((item, idx) => {
     const soldOutTime = sanitizeTime(item.soldOutTime);
-    const soldOutBeforeClose =
-      Boolean(item.soldOutBeforeClose) ||
-      Boolean(item.soldOutAll) ||
-      soldOutTime !== null;
 
-    // Ekspansi "semua terjual habis" ke seluruh produk aktif
-    if (item.applyToAllActive && activeProducts.length > 0) {
+    // Ekspansi "semua terjual habis" ke seluruh produk aktif (lewati produk yang punya pengecualian spesifik)
+    if (item.applyToAllActive) {
+      if (activeProducts.length === 0) {
+        return;
+      }
+      const globalSoldOutBeforeClose =
+        Boolean(item.soldOutBeforeClose) ||
+        Boolean(item.soldOutAll) ||
+        soldOutTime !== null;
+
       activeProducts.forEach((prod, pIdx) => {
+        if (explicitProductIds.has(prod.id) || expandedGlobalIds.has(prod.id)) {
+          return;
+        }
+        expandedGlobalIds.add(prod.id);
+
         const existingOnDate = existingRecords.find(
           (r) => r.date === date && r.productId === prod.id
         );
@@ -104,20 +244,20 @@ export function buildDraftsFromAiExtraction(
         let producedQty = sanitizeOptionalNumber(item.producedQty);
         if (producedQty === null) {
           producedQty = existingOnDate?.producedQty ?? prod.defaultBatchQty;
-          inferredFields.push("producedQty");
+          addInferred(inferredFields, "producedQty");
         }
         const sharedQty = sanitizeOptionalNumber(item.sharedQty) ?? 0;
         const wastedQty = sanitizeOptionalNumber(item.wastedQty) ?? 0;
         if (item.sharedQty === null || item.sharedQty === undefined) {
-          inferredFields.push("sharedQty");
+          addInferred(inferredFields, "sharedQty");
         }
         if (item.wastedQty === null || item.wastedQty === undefined) {
-          inferredFields.push("wastedQty");
+          addInferred(inferredFields, "wastedQty");
         }
         let soldQty = sanitizeOptionalNumber(item.soldQty);
         if (soldQty === null) {
           soldQty = Math.max(0, producedQty - sharedQty - wastedQty);
-          inferredFields.push("soldQty");
+          addInferred(inferredFields, "soldQty");
         }
 
         drafts.push({
@@ -129,8 +269,8 @@ export function buildDraftsFromAiExtraction(
           soldQty,
           sharedQty,
           wastedQty,
-          soldOutBeforeClose,
-          soldOutTime,
+          soldOutBeforeClose: globalSoldOutBeforeClose && producedQty > 0,
+          soldOutTime: producedQty > 0 ? soldOutTime : null,
           notes: item.notes?.trim() || null,
           rawSegment: item.rawSegment.trim() || rawInput.trim(),
           sourceType: "natural_language",
@@ -148,14 +288,24 @@ export function buildDraftsFromAiExtraction(
     let wastedQty = sanitizeOptionalNumber(item.wastedQty);
     const inferredFields: string[] = [];
 
-    // Jika 1 produk disebut "habis semua / terjual habis" tanpa menyebut angka dibuat,
-    // gunakan produksi hari ini (jika ada) atau defaultBatchQty sebagai acuan awal yang ditandai inferred.
-    if (producedQty === null && item.soldOutAll && matched) {
+    const isGlobalException = hasGlobalSoldOut && matched !== null;
+
+    // Jika 1 produk disebut "habis semua" ATAU merupakan pengecualian dari "semua terjual habis kecuali X sisa 3"
+    // tanpa menyebut angka dibuat, gunakan produksi hari ini (jika ada) atau defaultBatchQty.
+    if (
+      producedQty === null &&
+      matched &&
+      (item.soldOutAll ||
+        (isGlobalException &&
+          (item.remainderTarget === "sold" ||
+            wastedQty !== null ||
+            sharedQty !== null)))
+    ) {
       const existingOnDate = existingRecords.find(
         (r) => r.date === date && r.productId === matched.id
       );
       producedQty = existingOnDate?.producedQty ?? matched.defaultBatchQty;
-      inferredFields.push("producedQty");
+      addInferred(inferredFields, "producedQty");
     }
 
     // Kalkulasi deterministik untuk frasa "habis semua" & "sisanya ..."
@@ -164,46 +314,54 @@ export function buildDraftsFromAiExtraction(
       Number.isInteger(producedQty) &&
       producedQty >= 0
     ) {
-      if (item.soldOutAll && soldQty === null) {
+      const shouldInferRemainingSold =
+        (item.soldOutAll ||
+          (isGlobalException &&
+            (wastedQty !== null || sharedQty !== null) &&
+            item.remainderTarget === "none")) &&
+        soldQty === null;
+
+      if (shouldInferRemainingSold) {
         const knownOut = (sharedQty ?? 0) + (wastedQty ?? 0);
         soldQty = Math.max(0, producedQty - knownOut);
-        inferredFields.push("soldQty");
+        addInferred(inferredFields, "soldQty");
       }
 
-      if (item.remainderTarget === "wasted") {
-        const knownOut = (soldQty ?? 0) + (sharedQty ?? 0);
-        const computed = Math.max(0, producedQty - knownOut);
-        if (wastedQty === null || wastedQty === computed) {
-          wastedQty = computed;
-          inferredFields.push("wastedQty");
-        }
-      } else if (item.remainderTarget === "shared") {
-        const knownOut = (soldQty ?? 0) + (wastedQty ?? 0);
-        const computed = Math.max(0, producedQty - knownOut);
-        if (sharedQty === null || sharedQty === computed) {
-          sharedQty = computed;
-          inferredFields.push("sharedQty");
-        }
-      } else if (item.remainderTarget === "sold") {
+      // Hitung "sisanya" HANYA jika komponen utama sudah diketahui (cegah wasted=40 saat soldQty=null)
+      if (item.remainderTarget === "wasted" && soldQty !== null) {
+        const knownOut = soldQty + (sharedQty ?? 0);
+        wastedQty = Math.max(0, producedQty - knownOut);
+        addInferred(inferredFields, "wastedQty");
+      } else if (item.remainderTarget === "shared" && soldQty !== null) {
+        const knownOut = soldQty + (wastedQty ?? 0);
+        sharedQty = Math.max(0, producedQty - knownOut);
+        addInferred(inferredFields, "sharedQty");
+      } else if (
+        item.remainderTarget === "sold" &&
+        (sharedQty !== null || wastedQty !== null)
+      ) {
         const knownOut = (sharedQty ?? 0) + (wastedQty ?? 0);
-        const computed = Math.max(0, producedQty - knownOut);
-        if (soldQty === null || soldQty === computed) {
-          soldQty = computed;
-          inferredFields.push("soldQty");
-        }
+        soldQty = Math.max(0, producedQty - knownOut);
+        addInferred(inferredFields, "soldQty");
       }
     }
 
     if (producedQty !== null && soldQty !== null) {
       if (sharedQty === null) {
         sharedQty = 0;
-        inferredFields.push("sharedQty");
+        addInferred(inferredFields, "sharedQty");
       }
       if (wastedQty === null) {
         wastedQty = 0;
-        inferredFields.push("wastedQty");
+        addInferred(inferredFields, "wastedQty");
       }
     }
+
+    const soldOutBeforeClose = isGlobalException
+      ? Boolean(item.soldOutBeforeClose) || soldOutTime !== null
+      : Boolean(item.soldOutBeforeClose) ||
+        Boolean(item.soldOutAll) ||
+        soldOutTime !== null;
 
     drafts.push({
       tempId: `ai-draft-${Date.now()}-${idx}`,

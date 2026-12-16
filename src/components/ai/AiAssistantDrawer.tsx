@@ -9,6 +9,87 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   engine?: string;
+  isFallback?: boolean;
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      nodes.push(text.slice(lastIdx, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(
+        <strong key={key++} className="font-semibold text-neutral-950">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      nodes.push(
+        <em key={key++} className="italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(
+        <code
+          key={key++}
+          className="px-1 py-[1px] rounded bg-neutral-100 text-[11px] font-mono text-neutral-800"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    lastIdx = match.index + token.length;
+  }
+  if (lastIdx < text.length) {
+    nodes.push(text.slice(lastIdx));
+  }
+  return nodes;
+}
+
+function FormattedAssistantMessage({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  return (
+    <div className="space-y-1.5">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-0.5" />;
+
+        const bulletMatch = line.match(/^(?:[-*•])\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2">
+              <span className="text-amber-700 font-bold leading-relaxed select-none">
+                •
+              </span>
+              <span className="flex-1">{renderInlineMarkdown(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+
+        const numMatch = line.match(/^(\d+\.)\s+(.+)$/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-1.5">
+              <span className="text-amber-800 font-semibold tabular leading-relaxed shrink-0">
+                {numMatch[1]}
+              </span>
+              <span className="flex-1">{renderInlineMarkdown(numMatch[2])}</span>
+            </div>
+          );
+        }
+
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
 }
 
 const QUICK_PROMPTS = [
@@ -29,6 +110,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const activeProductCount = products.filter((p) => p.isActive).length;
 
   useEffect(() => {
     if (!open) return;
@@ -58,6 +140,15 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     setLoading(true);
 
     try {
+      // Pastikan jendela riwayat selalu dimulai dari pesan 'user' (syarat API Gemini)
+      const windowed = nextHistory.slice(-10).map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+      while (windowed.length > 0 && windowed[0].role !== "user") {
+        windowed.shift();
+      }
+
       const res = await fetch("/api/ai-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -65,15 +156,13 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           anchorDate: today,
           products,
           records,
-          messages: nextHistory.slice(-10).map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
+          messages: windowed,
         }),
       });
       if (!res.ok) throw new Error("HTTP error");
       const data = (await res.json()) as {
         engine: string;
+        mode?: string;
         reply: string;
       };
       setMessages((prev) => [
@@ -83,6 +172,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           role: "assistant",
           content: data.reply,
           engine: data.engine,
+          isFallback: data.mode === "local-fallback",
         },
       ]);
     } catch {
@@ -130,7 +220,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 Tanya Asisten UMKM
               </h2>
               <p className="text-[11px] text-neutral-500 tabular">
-                Membaca {products.length} produk · {records.length} catatan
+                Membaca {activeProductCount} produk aktif · 7 hari terakhir
               </p>
             </div>
           </div>
@@ -199,17 +289,23 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 }`}
               >
                 <div
-                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                     msg.role === "user"
-                      ? "bg-neutral-950 text-white"
+                      ? "bg-neutral-950 text-white whitespace-pre-line"
                       : "bg-white border border-neutral-200/80 text-neutral-800"
                   }`}
                 >
-                  {msg.content}
+                  {msg.role === "assistant" ? (
+                    <FormattedAssistantMessage text={msg.content} />
+                  ) : (
+                    msg.content
+                  )}
                 </div>
                 {msg.engine && (
                   <span className="mt-1 px-1 text-[10px] text-neutral-400">
-                    {msg.engine}
+                    {msg.isFallback
+                      ? `${msg.engine} (mode ringkas offline/sibuk)`
+                      : msg.engine}
                   </span>
                 )}
               </div>

@@ -32,4 +32,23 @@ describe("ai-context deterministik", () => {
     expect(fb.whatsappPromo.targetProduct).toBe("Roti Cokelat");
     expect(fb.whatsappPromo.message).toContain("Roti Cokelat");
   });
+
+  it("menyertakan producedQty, sharedQty, persentase, dan accountingNote per produk", () => {
+    const ctx = buildStoreAiContext(anchor, 7, seed.products, seed.records);
+    const donat = ctx.productsBreakdown.find((p) => p.name === "Donat Gula");
+    expect(donat?.producedQty).toBe(280);
+    expect(donat?.soldQty).toBe(242);
+    expect(donat?.sharedQty).toBe(18);
+    expect(donat?.wastedQty).toBe(20);
+    expect(donat?.estimatedRevenue).toBe(1210000);
+    expect(ctx.periodReport.accountingNote).toContain("Lemper Ayam");
+    expect(ctx.periodReport.sellThroughPct).toBeCloseTo(86.7, 1);
+  });
+
+  it("memberikan fallback jujur (bukan 'Performa jual sehat') saat data kosong", () => {
+    const ctx = buildStoreAiContext(anchor, 7, [], []);
+    const fb = buildDeterministicInsightsFallback(ctx);
+    expect(fb.headline.toLowerCase()).not.toContain("sehat");
+    expect(fb.actions.length).toBeGreaterThanOrEqual(1);
+  });
 });
