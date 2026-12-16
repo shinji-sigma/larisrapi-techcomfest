@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DailyRecord, DraftRecordItem, Product } from "./types";
 import { revalidateDraftBatch } from "./validation";
+import { detectDecimalQuantities } from "./nl-parser";
 
 export const AiExtractedItemSchema = z.object({
   productId: z.string().nullable().optional(),
@@ -382,5 +383,26 @@ export function buildDraftsFromAiExtraction(
     });
   });
 
-  return revalidateDraftBatch(drafts, products, existingRecords);
+  // Jaring pengaman deterministik: AI sering membulatkan "terjual 10,5" menjadi 10
+  // (atau menggabungkannya menjadi 15). Bila potongan kalimat milik draft memuat
+  // angka desimal, pakai nilai desimal aslinya agar validator menolak & meminta koreksi.
+  const singleDraft = drafts.length === 1;
+  const guardedDrafts = drafts.map((draft) => {
+    const segment = draft.rawSegment.trim();
+    if (!segment) return draft;
+    if (!singleDraft && segment === rawInput.trim()) return draft;
+    const decimals = detectDecimalQuantities(segment, products);
+    const fields = Object.keys(decimals) as Array<keyof typeof decimals>;
+    if (fields.length === 0) return draft;
+    const next = { ...draft };
+    for (const field of fields) {
+      next[field] = decimals[field] ?? null;
+    }
+    next.inferredFields = draft.inferredFields.filter(
+      (f) => !fields.includes(f as (typeof fields)[number])
+    );
+    return next;
+  });
+
+  return revalidateDraftBatch(guardedDrafts, products, existingRecords);
 }

@@ -53,7 +53,7 @@ describe("validation deterministik", () => {
     );
     expect(issue).toBeDefined();
     expect(issue?.message).toBe(
-      "Melebihi jumlah dibuat. Kurangi angka keluar atau perbaiki jumlah dibuat."
+      "Total keluar 32 (25 terjual + 4 dibagikan + 3 terbuang) melebihi jumlah dibuat 30. Kurangi angka keluar atau perbaiki jumlah dibuat."
     );
   });
 

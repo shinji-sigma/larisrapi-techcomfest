@@ -86,11 +86,17 @@ export function validateDraftItem(
       });
     } else if (!isValidNonNegInt(check.value)) {
       allNumericValid = false;
+      const isDecimal =
+        Number.isFinite(check.value) &&
+        check.value >= 0 &&
+        !Number.isInteger(check.value);
       issues.push({
         field: check.field,
         severity: "error",
         code: "INVALID_NUMBER",
-        message: `${check.label} harus berupa bilangan bulat 0 atau lebih.`,
+        message: isDecimal
+          ? `${check.label} tidak boleh desimal (${String(check.value).replace(".", ",")}). Hitung per biji/pcs dengan bilangan bulat.`
+          : `${check.label} harus berupa bilangan bulat 0 atau lebih.`,
       });
     }
   }
@@ -110,7 +116,7 @@ export function validateDraftItem(
         field: "general",
         severity: "error",
         code: "OUTFLOW_EXCEEDS_PRODUCED",
-        message: "Melebihi jumlah dibuat. Kurangi angka keluar atau perbaiki jumlah dibuat.",
+        message: `Total keluar ${totalOut} (${sold} terjual + ${shared} dibagikan + ${wasted} terbuang) melebihi jumlah dibuat ${produced}. Kurangi angka keluar atau perbaiki jumlah dibuat.`,
       });
     }
 

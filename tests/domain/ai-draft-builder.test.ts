@@ -315,3 +315,34 @@ describe("buildDraftsFromAiExtraction (jembatan AI -> deterministik)", () => {
     expect(drafts).toHaveLength(0);
   });
 });
+
+describe("jaring pengaman desimal untuk hasil AI", () => {
+  const seed = createSeedSnapshot("2026-12-15");
+  const aiItem = (soldQty: number) => ({
+    productId: "prod-donat",
+    detectedProductName: "Donat Gula",
+    applyToAllActive: false,
+    producedQty: 20,
+    soldQty,
+    sharedQty: null,
+    wastedQty: null,
+    remainderTarget: "none" as const,
+    soldOutAll: false,
+    soldOutBeforeClose: false,
+    soldOutTime: null,
+    notes: null,
+    rawSegment: "Buat 20 donat, terjual 10,5",
+  });
+
+  it.each([10, 15])("mengganti angka AI %i dengan desimal asli lalu memblokir simpan", (aiSold) => {
+    const drafts = buildDraftsFromAiExtraction(
+      [aiItem(aiSold)],
+      "Buat 20 donat, terjual 10,5",
+      "2026-12-17",
+      seed.products,
+      []
+    );
+    expect(drafts[0].soldQty).toBe(10.5);
+    expect(drafts[0].issues.some((i) => i.code === "INVALID_NUMBER" && i.field === "soldQty")).toBe(true);
+  });
+});

@@ -248,7 +248,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
         <footer className="no-print max-w-5xl mx-auto px-4 sm:px-6 pb-2 text-[11px] leading-relaxed text-neutral-500">
-          LarisRapi · Asisten operasional UMKM.
+          LarisRapi · Asisten operasional UMKM roti & jajanan · Mendukung SDG 8
+          (pekerjaan layak & pertumbuhan ekonomi) dengan menekan limbah dan
+          mencegah stok habis sebelum tutup. Data tersimpan privat di perangkat
+          Anda.
         </footer>
       </main>
 

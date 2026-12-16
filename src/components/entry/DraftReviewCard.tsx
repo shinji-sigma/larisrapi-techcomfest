@@ -29,11 +29,57 @@ interface DraftReviewCardProps {
   onQuickCreateProduct?: (name: string, tempId: string) => Promise<void>;
 }
 
-function parseIntOrNull(value: string): number | null {
-  if (value.trim() === "") return null;
-  const num = Number(value);
-  if (!Number.isFinite(num)) return null;
-  return num;
+/**
+ * Mengubah teks kolom jumlah menjadi angka TANPA membuang koma/titik.
+ * "10,5" -> 10.5 (lalu ditolak validator), bukan 105 seperti <input type="number">.
+ * Teks yang bukan angka -> NaN agar validator menampilkan error.
+ */
+function parseQtyInput(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (!/^-?\d+(?:[.,]\d+)?$/.test(trimmed)) return Number.NaN;
+  return Number(trimmed.replace(",", "."));
+}
+
+function formatQtyForInput(value: number | null): string {
+  if (value === null || Number.isNaN(value)) return "";
+  return String(value).replace(".", ",");
+}
+
+function QtyInput({
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  value: number | null;
+  onChange: (next: number | null) => void;
+  label: string;
+  className: string;
+}) {
+  const [text, setText] = useState(() => formatQtyForInput(value));
+
+  // Sinkronkan bila nilai diubah dari luar (mis. tombol perbaikan cepat),
+  // tanpa menimpa teks yang sedang diketik pengguna.
+  const inSync = Object.is(parseQtyInput(text), value);
+  if (!inSync && !(value !== null && Number.isNaN(value))) {
+    setText(formatQtyForInput(value));
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={label}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(parseQtyInput(e.target.value));
+      }}
+      className={className}
+    />
+  );
 }
 
 export function DraftReviewCard({
@@ -48,11 +94,12 @@ export function DraftReviewCard({
   const errors = draft.issues.filter((i) => i.severity === "error");
   const warnings = draft.issues.filter((i) => i.severity === "warning");
 
-  const hasAllNumbers =
-    draft.producedQty !== null &&
-    draft.soldQty !== null &&
-    draft.sharedQty !== null &&
-    draft.wastedQty !== null;
+  const hasAllNumbers = [
+    draft.producedQty,
+    draft.soldQty,
+    draft.sharedQty,
+    draft.wastedQty,
+  ].every((v) => v !== null && Number.isFinite(v));
 
   const remaining = hasAllNumbers
     ? calculateRemainingQty(
@@ -254,14 +301,10 @@ export function DraftReviewCard({
                     </span>
                   )}
                 </div>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={draft[field.key] ?? ""}
-                  onChange={(e) =>
-                    updateField(field.key, parseIntOrNull(e.target.value))
-                  }
+                <QtyInput
+                  label={field.label}
+                  value={draft[field.key]}
+                  onChange={(next) => updateField(field.key, next)}
                   className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold tabular transition-colors focus:outline-none focus:border-brand-600 ${
                     hasFieldError
                       ? "border-rose-400 bg-rose-50/40 text-rose-800"

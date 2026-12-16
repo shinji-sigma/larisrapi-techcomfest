@@ -135,3 +135,31 @@ describe("parseNaturalLanguageToDrafts", () => {
     expect(d2.wastedQty).toBeNull();
   });
 });
+
+describe("angka desimal & ribuan pada parser lokal", () => {
+  const seed = createSeedSnapshot("2026-12-15");
+  const parse = (text: string) =>
+    parseNaturalLanguageToDrafts(text, "2026-12-17", seed.products, [])[0];
+
+  it("tidak membulatkan 'terjual 10,5' / '10.5' dan menolaknya", () => {
+    for (const text of ["Buat 20 donat, terjual 10,5", "Buat 20 donat, terjual 10.5"]) {
+      const d = parse(text);
+      expect(d.producedQty).toBe(20);
+      expect(d.soldQty).toBe(10.5);
+      const err = d.issues.find((i) => i.code === "INVALID_NUMBER");
+      expect(err?.field).toBe("soldQty");
+      expect(err?.message).toContain("tidak boleh desimal (10,5)");
+    }
+  });
+
+  it("membaca '1,5 lusin' sebagai 18 pcs dan '1.000' sebagai ribuan", () => {
+    expect(parse("Buat donat 1,5 lusin, terjual 18").producedQty).toBe(18);
+    expect(parse("Buat 1.000 donat, terjual 900").producedQty).toBe(1000);
+  });
+
+  it("koma pemisah klausa tetap dibaca sebagai bilangan bulat", () => {
+    const d = parse("Buat 20 donat, terjual 10, dibagikan 2, dibuang 8");
+    expect([d.producedQty, d.soldQty, d.sharedQty, d.wastedQty]).toEqual([20, 10, 2, 8]);
+    expect(d.issues.filter((i) => i.severity === "error")).toHaveLength(0);
+  });
+});

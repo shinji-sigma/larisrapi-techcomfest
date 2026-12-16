@@ -64,6 +64,39 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["aiSummary", "items"],
 };
 
+/**
+ * Ringkasan jujur berbasis hasil validator deterministik: jangan pernah
+ * menulis "berhasil" bila ada angka tidak sah (desimal/negatif) atau neraca
+ * stok tidak seimbang. Mengembalikan null bila tidak ada error angka.
+ */
+function buildValidationErrorSummary(
+  drafts: ReturnType<typeof parseNaturalLanguageToDrafts>
+): string | null {
+  const nameOf = (d: (typeof drafts)[number]) =>
+    d.detectedProductName || "pada draft";
+  const decimalDrafts = drafts.filter((d) =>
+    d.issues.some(
+      (i) => i.code === "INVALID_NUMBER" && i.message.includes("desimal")
+    )
+  );
+  if (decimalDrafts.length > 0) {
+    return `Angka ${decimalDrafts.map(nameOf).join(", ")} berisi pecahan/desimal — jumlah dihitung per biji, jadi ganti dengan bilangan bulat sebelum menyimpan.`;
+  }
+  const invalidDrafts = drafts.filter((d) =>
+    d.issues.some((i) => i.code === "INVALID_NUMBER")
+  );
+  if (invalidDrafts.length > 0) {
+    return `Angka ${invalidDrafts.map(nameOf).join(", ")} tidak sah (harus bilangan bulat 0 atau lebih) — perbaiki sebelum menyimpan.`;
+  }
+  const unbalanced = drafts.filter((d) =>
+    d.issues.some((i) => i.code === "OUTFLOW_EXCEEDS_PRODUCED")
+  );
+  if (unbalanced.length > 0) {
+    return `Angka ${unbalanced.map(nameOf).join(", ")} tidak seimbang (jumlah keluar melebihi jumlah dibuat) — periksa dan perbaiki sebelum menyimpan.`;
+  }
+  return null;
+}
+
 function buildLocalFallbackSummary(
   drafts: ReturnType<typeof parseNaturalLanguageToDrafts>,
   activeCount: number
@@ -86,6 +119,8 @@ function buildLocalFallbackSummary(
   if (missingNums.length > 0) {
     return "Sebagian angka dibuat/terjual belum terdeteksi dari kalimat — silakan lengkapi angkanya di kartu draft.";
   }
+  const errorSummary = buildValidationErrorSummary(drafts);
+  if (errorSummary) return errorSummary;
   return `Berhasil mengekstrak ${drafts.length} baris catatan ke draft untuk diperiksa sebelum disimpan.`;
 }
 
@@ -176,15 +211,9 @@ export async function POST(request: Request) {
 
         // Jaring pengaman deterministik: jangan klaim "berhasil" bila validator
         // menemukan neraca stok yang tidak masuk akal.
-        const invalidBalance = drafts.filter((d) =>
-          d.issues.some((i) => i.code === "OUTFLOW_EXCEEDS_PRODUCED")
-        );
-        if (invalidBalance.length > 0) {
-          const names = invalidBalance
-            .map((d) => d.detectedProductName)
-            .filter(Boolean)
-            .join(", ");
-          aiSummary = `Angka ${names || "pada draft"} tidak seimbang (jumlah keluar melebihi jumlah dibuat) — periksa dan perbaiki sebelum menyimpan.`;
+        const errorSummary = buildValidationErrorSummary(drafts);
+        if (errorSummary) {
+          aiSummary = errorSummary;
         }
 
         if (activeCount === 0 && (hasGlobalRequest || drafts.length === 0)) {

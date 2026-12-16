@@ -9,6 +9,20 @@ function normalizeText(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Pola angka kuantitas: bilangan bulat, ribuan ("1.000"), atau desimal ("10,5"/"10.5").
+ * Desimal SENGAJA dipertahankan (tidak dibulatkan) agar validator menolaknya —
+ * jumlah roti/jajanan selalu dihitung per biji.
+ */
+const QTY_PATTERN = "(\\d+(?:[.,]\\d+)?)";
+
+function parseQtyToken(token: string): number {
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(token)) {
+    return Number(token.replace(/[.,]/g, ""));
+  }
+  return Number(token.replace(",", "."));
+}
+
 interface ProductMatchResult {
   product: Product | null;
   matchedTerm: string;
@@ -140,9 +154,54 @@ function extractTime(segment: string): {
 function normalizeUnitsInText(text: string): string {
   return text
     .replace(/\bsetengah\s+lusin\b/gi, "6 pcs")
-    .replace(/\b(\d+)\s+lusin\b/gi, (_, n: string) => `${Number(n) * 12} pcs`)
-    .replace(/\b(\d+)\s+kodi\b/gi, (_, n: string) => `${Number(n) * 20} pcs`);
+    .replace(
+      /\b(\d+(?:[.,]\d+)?)\s+lusin\b/gi,
+      (_, n: string) => `${Math.round(parseQtyToken(n) * 12 * 100) / 100} pcs`
+    )
+    .replace(
+      /\b(\d+(?:[.,]\d+)?)\s+kodi\b/gi,
+      (_, n: string) => `${Math.round(parseQtyToken(n) * 20 * 100) / 100} pcs`
+    );
 }
+
+const SOLD_KEYWORDS = [
+  "terjual",
+  "kejual",
+  "laku",
+  "jual",
+  "dibeli",
+  "beli",
+];
+
+const SHARED_KEYWORDS = [
+  "dibagikan",
+  "bagikan",
+  "bagi",
+  "kasih",
+  "dikasih",
+  "bonus",
+  "tester",
+  "dimakan",
+  "konsumsi",
+  "sedekah",
+  "buat tetangga",
+  "untuk tetangga",
+];
+
+const WASTED_KEYWORDS = [
+  "dibuang",
+  "terbuang",
+  "buang",
+  "basi",
+  "rusak",
+  "gosong",
+  "jatuh",
+  "cacat",
+  "gagal",
+  "hancur",
+  "waste",
+  "tidak laku",
+];
 
 function extractMetric(
   text: string,
@@ -151,22 +210,22 @@ function extractMetric(
   const kwGroup = keywords.map(escapeRegExp).join("|");
   // Pola 1: kata kunci diikuti angka (opsional ada kata pendek di tengah seperti "donat", "sebanyak", "total")
   const forwardRegex = new RegExp(
-    `\\b(?:${kwGroup})\\b(?:\\s+(?:sebanyak|total|sekitar|kira-kira))?\\s*[:=]?\\s*(\\d+)\\b`,
+    `\\b(?:${kwGroup})\\b(?:\\s+(?:sebanyak|total|sekitar|kira-kira))?\\s*[:=]?\\s*${QTY_PATTERN}\\b`,
     "i"
   );
   const forwardMatch = text.match(forwardRegex);
   if (forwardMatch?.[1]) {
-    return Number(forwardMatch[1]);
+    return parseQtyToken(forwardMatch[1]);
   }
 
   // Pola 2: angka diikuti kata kunci ("31 terjual", "4 dibagikan")
   const backwardRegex = new RegExp(
-    `\\b(\\d+)\\s*(?:pcs|buah|biji|potong)?\\s*(?:${kwGroup})\\b`,
+    `\\b${QTY_PATTERN}\\s*(?:pcs|buah|biji|potong)?\\s*(?:${kwGroup})\\b`,
     "i"
   );
   const backwardMatch = text.match(backwardRegex);
   if (backwardMatch?.[1]) {
-    return Number(backwardMatch[1]);
+    return parseQtyToken(backwardMatch[1]);
   }
 
   return null;
@@ -196,18 +255,18 @@ function extractProducedQty(
   // 2. Cek pola "buat [nama produk] 40" atau "[nama produk] 40" di awal klausa
   if (matchedProductTerm) {
     const afterName = new RegExp(
-      `\\b${escapeRegExp(matchedProductTerm)}\\b\\s*(?:sebanyak|total)?\\s*[:=]?\\s*(\\d+)\\b`,
+      `\\b${escapeRegExp(matchedProductTerm)}\\b\\s*(?:sebanyak|total)?\\s*[:=]?\\s*${QTY_PATTERN}\\b`,
       "i"
     );
     const mAfter = text.match(afterName);
-    if (mAfter?.[1]) return Number(mAfter[1]);
+    if (mAfter?.[1]) return parseQtyToken(mAfter[1]);
 
     const beforeName = new RegExp(
-      `\\b(\\d+)\\s*(?:pcs|buah|biji|potong)?\\s*${escapeRegExp(matchedProductTerm)}\\b`,
+      `\\b${QTY_PATTERN}\\s*(?:pcs|buah|biji|potong)?\\s*${escapeRegExp(matchedProductTerm)}\\b`,
       "i"
     );
     const mBefore = text.match(beforeName);
-    if (mBefore?.[1]) return Number(mBefore[1]);
+    if (mBefore?.[1]) return parseQtyToken(mBefore[1]);
   }
 
   return null;
@@ -272,42 +331,9 @@ export function parseNaturalLanguageToDrafts(
     }
 
     let producedQty = extractProducedQty(working, productMatch.matchedTerm);
-    let soldQty = extractMetric(working, [
-      "terjual",
-      "kejual",
-      "laku",
-      "jual",
-      "dibeli",
-      "beli",
-    ]);
-    let sharedQty = extractMetric(working, [
-      "dibagikan",
-      "bagikan",
-      "bagi",
-      "kasih",
-      "dikasih",
-      "bonus",
-      "tester",
-      "dimakan",
-      "konsumsi",
-      "sedekah",
-      "buat tetangga",
-      "untuk tetangga",
-    ]);
-    let wastedQty = extractMetric(working, [
-      "dibuang",
-      "terbuang",
-      "buang",
-      "basi",
-      "rusak",
-      "gosong",
-      "jatuh",
-      "cacat",
-      "gagal",
-      "hancur",
-      "waste",
-      "tidak laku",
-    ]);
+    let soldQty = extractMetric(working, SOLD_KEYWORDS);
+    let sharedQty = extractMetric(working, SHARED_KEYWORDS);
+    let wastedQty = extractMetric(working, WASTED_KEYWORDS);
 
     const soldOutBeforeClose =
       /\b(habis sebelum tutup|sold\s*out|ludes|habis duluan|habis lebih awal|habis jam|habis pukul|habis semua|laku semua|terjual habis|habis terjual)\b/i.test(
@@ -408,6 +434,37 @@ export function parseNaturalLanguageToDrafts(
   });
 
   return revalidateDraftBatch(drafts, products, existingRecords);
+}
+
+type QtyField = "producedQty" | "soldQty" | "sharedQty" | "wastedQty";
+
+/**
+ * Jaring pengaman deterministik untuk hasil ekstraksi AI: cari angka desimal
+ * ("terjual 10,5") pada potongan kalimat. AI cenderung membulatkan/menggabungkan
+ * angka seperti itu, padahal jumlah wajib bilangan bulat. Mengembalikan field
+ * yang berisi angka desimal beserta nilainya agar validator menolaknya.
+ */
+export function detectDecimalQuantities(
+  segment: string,
+  products: Product[]
+): Partial<Record<QtyField, number>> {
+  if (!/\d[.,]\d/.test(segment)) return {};
+  const { cleanedSegment } = extractTime(segment);
+  const working = normalizeUnitsInText(normalizeText(cleanedSegment));
+  const productMatch = matchProductInSegment(working, products);
+  const found: Partial<Record<QtyField, number>> = {};
+  const candidates: Array<[QtyField, number | null]> = [
+    ["producedQty", extractProducedQty(working, productMatch.matchedTerm)],
+    ["soldQty", extractMetric(working, SOLD_KEYWORDS)],
+    ["sharedQty", extractMetric(working, SHARED_KEYWORDS)],
+    ["wastedQty", extractMetric(working, WASTED_KEYWORDS)],
+  ];
+  for (const [field, value] of candidates) {
+    if (value !== null && Number.isFinite(value) && !Number.isInteger(value)) {
+      found[field] = value;
+    }
+  }
+  return found;
 }
 
 export function createManualDraftItem(
