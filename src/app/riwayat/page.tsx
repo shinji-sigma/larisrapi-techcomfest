@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Download, Flame, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
-import { TrendChart } from "@/components/dashboard/TrendChart";
+import { Download, Flame, Pencil, Plus, Printer, Sparkles, Trash2 } from "lucide-react";
+import { TrendChart } from "@/components/charts/LazyCharts";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { buildRecordsCsv } from "@/domain/csv-export";
 import { computeMultiDayTrend } from "@/domain/daily-summary";
@@ -186,6 +186,16 @@ export default function RiwayatPage() {
           >
             <Download className="h-3.5 w-3.5" />
             CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={filteredRecords.length === 0}
+            className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-40 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+            title="Cetak riwayat atau simpan sebagai PDF"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Cetak / PDF
           </button>
         </div>
       </div>

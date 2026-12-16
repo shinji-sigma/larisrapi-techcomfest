@@ -105,12 +105,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 group focus:outline-none"
+            aria-label="LarisRapi — beranda"
+            className="inline-flex items-center gap-2.5 shrink-0 group focus:outline-none"
           >
             <span className="h-7 w-7 rounded-lg bg-amber-700 text-white flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
               <Croissant className="h-4 w-4" />
             </span>
-            <span className="font-semibold text-[15px] tracking-tight text-neutral-950">
+            <span className="hidden min-[420px]:inline font-semibold text-[15px] tracking-tight text-neutral-950">
               LarisRapi
             </span>
           </Link>
@@ -147,7 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-900 bg-neutral-100 hover:bg-neutral-200/80 transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-900 bg-neutral-100 hover:bg-neutral-200/80 transition-all active:scale-95 cursor-pointer"
               title="Tanya Asisten UMKM AI"
             >
               <Bot className="h-3.5 w-3.5 text-amber-700" />
@@ -222,6 +223,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-7 sm:py-9">
           {children}
         </div>
+        <footer className="no-print max-w-5xl mx-auto px-4 sm:px-6 pb-2 text-[11px] leading-relaxed text-neutral-400">
+          LarisRapi · Asisten operasional UMKM roti & jajanan · Mendukung SDG 8
+          (pekerjaan layak & pertumbuhan ekonomi) dengan menekan limbah dan
+          mencegah stok habis sebelum tutup. Data tersimpan privat di perangkat
+          Anda.
+        </footer>
       </main>
 
       {/* Mobile Bottom Navigation */}

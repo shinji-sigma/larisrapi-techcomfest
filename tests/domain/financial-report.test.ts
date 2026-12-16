@@ -47,6 +47,33 @@ describe("financial-report deterministik", () => {
     const csv = buildFinancialReportCsv(report);
     expect(csv.startsWith("\uFEFF")).toBe(true);
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
-    expect(lines).toHaveLength(31); // 1 header + 30 hari
+    const dailyHeader = lines.indexOf("HARIAN");
+    expect(dailyHeader).toBeGreaterThan(0);
+    // 1 judul seksi + 1 header kolom + 30 hari
+    expect(lines.length - dailyHeader).toBe(32);
+    expect(lines).toContain("PER PRODUK");
+    expect(csv).toContain("Laba setelah limbah & bonus (Rp)");
+    // Lemper Ayam tanpa HPP tidak boleh diberi angka laba
+    const lemper = lines.find((l) => l.startsWith("Lemper Ayam;"));
+    expect(lemper).toContain("HPP belum diisi");
+  });
+
+  it("menghitung laba setelah limbah & bonus = omzet − HPP × unit dibuat (produk ber-HPP)", () => {
+    const report = computeFinancialReport(anchor, 7, seed.products, seed.records);
+    let expected = 0;
+    const scoped = seed.records.filter(
+      (r) => r.date >= report.startDate && r.date <= report.endDate
+    );
+    for (const r of scoped) {
+      const p = seed.products.find((x) => x.id === r.productId)!;
+      const cost = r.costPerUnitSnapshot ?? p.costPerUnit;
+      if (p.sellingPrice === null || cost === null) continue;
+      expected += p.sellingPrice * r.soldQty - cost * r.producedQty;
+    }
+    expect(report.estimatedProfitAfterLoss).toBe(expected);
+    expect(report.estimatedProfitAfterLoss!).toBeLessThan(report.estimatedGrossProfit!);
+    expect(report.estimatedGrossProfit! - report.estimatedProfitAfterLoss!).toBe(
+      report.estimatedLossCost
+    );
   });
 });

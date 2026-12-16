@@ -12,12 +12,13 @@ import {
   getGeminiConfig,
   parseJsonBody,
 } from "@/server/gemini";
+import { takeAiQuota } from "@/server/rate-limit";
 
 const ChatRequestSchema = z.object({
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   periodDays: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7),
-  products: z.array(ProductSchema),
-  records: z.array(DailyRecordSchema),
+  products: z.array(ProductSchema).max(200),
+  records: z.array(DailyRecordSchema).max(6000),
   messages: z
     .array(
       z.object({
@@ -56,9 +57,11 @@ export async function POST(request: Request) {
     );
 
     const cfg = getGeminiConfig();
-    let fallbackReason: string | null = null;
+    const quota = cfg ? takeAiQuota(request) : null;
+    let fallbackReason: string | null =
+      quota && !quota.ok ? quota.reason : null;
 
-    if (cfg) {
+    if (cfg && quota?.ok) {
       try {
         const systemPrompt = [
           "Anda adalah LarisRapi AI — asisten operasional & konsultan UMKM roti/jajanan/warung harian Indonesia.",
@@ -69,6 +72,9 @@ export async function POST(request: Request) {
           "2. Jika data toko masih kosong (activeProductCount = 0 atau recordedDays = 0), arahkan pemilik dengan ramah untuk menambahkan produk pertama atau menekan tombol 'Muat Simulasi 7 Hari' untuk mencoba.",
           "3. Jika suatu produk belum memiliki HPP (nilainya kosong), DILARANG mengarang laba/ruginya atau menyamakan omzet dengan laba. Saat menyebut total laba kotor atau biaya terbuang toko, SELALU sertakan catatan singkat dari accountingNote bila ada produk yang belum memiliki HPP.",
           "4. Jika pengguna bertanya soal alokasi modal besok, hitung hati-hati menggunakan HPP produk yang tersedia serta recommendedTomorrow, dan sebutkan jelas produk mana yang belum memiliki HPP.",
+          "3b. Istilah laba: 'laba kotor' = estimatedGrossProfit (omzet − HPP unit terjual). 'Laba setelah limbah & bonus' = estimatedProfitAfterLoss (juga memotong HPP unit terbuang & dibagikan). Saat ditanya laba kotor, jawab dengan estimatedGrossProfit lalu boleh tambahkan laba setelah limbah sebagai info pelengkap.",
+          "4b. CAKUPAN WAKTU (baca scopeNote): periodReport & productsBreakdown adalah akumulasi periode, todaySummary hanya hari ini. Selalu sebutkan cakupan waktunya. Untuk pertanyaan kapan/jam berapa produk habis, rujuk soldOutEvents (tanggal & jam) — jangan mengarang rentang hari. Jika informasi yang ditanyakan tidak ada di DATA TOKO, katakan terus terang bahwa data itu belum tercatat.",
+          "FORMAT & ISTILAH: Tulis uang dengan format Indonesia 'Rp1.479.000' (titik pemisah ribuan, tanpa kata 'rupiah'), persen dengan koma desimal ('86,7%'). Jangan pernah menyebut 'laba bersih' karena biaya operasional belum dikurangi — gunakan 'laba kotor' (estimatedGrossProfit) atau 'laba setelah limbah & bonus' (estimatedProfitAfterLoss).",
           "5. Jawab ringkas, lengkap sampai akhir kalimat, dan mudah dibaca di HP (maksimal 120–170 kata, gunakan poin singkat bila perlu, tanpa tabel Markdown rumit). JANGAN pernah menyebut nama field teknis JSON seperti 'costPerUnit', 'null', 'producedQty', atau 'productsBreakdown' — gunakan istilah manusia seperti 'HPP/modal per unit' dan 'belum diisi'.",
           "",
           `DATA TOKO AKTUAL (${anchorDate}, jendela ${periodDays} hari terakhir):`,

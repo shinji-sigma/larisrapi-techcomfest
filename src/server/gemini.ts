@@ -22,11 +22,23 @@ export function getGeminiConfig(): GeminiConfig | null {
   return { apiKey, model };
 }
 
+/** Batas ukuran body JSON default (data toko 90 hari muat jauh di bawah ini). */
+export const DEFAULT_MAX_BODY_BYTES = 3 * 1024 * 1024;
+
 export async function parseJsonBody(
-  request: Request
-): Promise<{ ok: true; data: unknown } | { ok: false }> {
+  request: Request,
+  maxBytes: number = DEFAULT_MAX_BODY_BYTES
+): Promise<{ ok: true; data: unknown } | { ok: false; tooLarge?: boolean }> {
   try {
-    const data: unknown = await request.json();
+    const declared = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { ok: false, tooLarge: true };
+    }
+    const raw = await request.text();
+    if (raw.length > maxBytes) {
+      return { ok: false, tooLarge: true };
+    }
+    const data: unknown = JSON.parse(raw);
     if (data === null || typeof data !== "object") {
       return { ok: false };
     }

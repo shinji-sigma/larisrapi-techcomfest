@@ -107,4 +107,21 @@ input[type="number"] {
   main {
     padding: 0 !important;
   }
+  /* Tombol & kontrol interaktif tidak berguna di kertas */
+  main button,
+  main [role="tablist"],
+  [role="dialog"] {
+    display: none !important;
+  }
+  main input {
+    border: none !important;
+    background: transparent !important;
+  }
+  section,
+  tr {
+    break-inside: avoid;
+  }
+  @page {
+    margin: 12mm;
+  }
 }

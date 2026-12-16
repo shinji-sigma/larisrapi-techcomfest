@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiAdvisorPanel } from "@/components/ai/AiAdvisorPanel";
-import { TrendChart } from "@/components/dashboard/TrendChart";
+import { TrendChart } from "@/components/charts/LazyCharts";
 import { CompositionBar } from "@/components/ui/CompositionBar";
 import {
   computeDailySummary,

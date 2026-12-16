@@ -12,12 +12,13 @@ import {
   getGeminiConfig,
   parseJsonBody,
 } from "@/server/gemini";
+import { takeAiQuota } from "@/server/rate-limit";
 
 const InsightsRequestSchema = z.object({
   anchorDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   periodDays: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7),
-  products: z.array(ProductSchema),
-  records: z.array(DailyRecordSchema),
+  products: z.array(ProductSchema).max(200),
+  records: z.array(DailyRecordSchema).max(6000),
 });
 
 const InsightsResponseSchema = z.object({
@@ -97,7 +98,9 @@ export async function POST(request: Request) {
     );
 
     const cfg = getGeminiConfig();
-    if (cfg && context.periodReport.totalProduced > 0) {
+    const quota =
+      cfg && context.periodReport.totalProduced > 0 ? takeAiQuota(request) : null;
+    if (cfg && quota?.ok) {
       try {
         const systemPrompt = [
           "Anda adalah konsultan bisnis UMKM bakery, jajanan, dan warung harian Indonesia yang praktis, ramah, dan tajam.",
@@ -105,8 +108,10 @@ export async function POST(request: Request) {
           "ATURAN KETAT:",
           "1. Gunakan HANYA angka, nama produk, jam habis, dan catatan yang ada di JSON konteks. DILARANG KERAS mengarang angka baru atau mengubah rekomendasi jumlah produksi (recommendedTomorrow). Untuk persentase, baca field *Pct (mis. sellThroughPct, wasteRatePct) yang sudah berbentuk persen — jangan dikali atau dibagi 100 lagi.",
           "2. Jika suatu produk memiliki HPP kosong atau estimasi laba/biaya terbuang kosong, DILARANG mengarang nominal laba/rugi (jangan menyamakan omzet dengan laba!); sebutkan secara jujur bahwa HPP perlu dilengkapi dan ikuti accountingNote jika total laba/biaya terbuang belum mencakup semua produk.",
+          "2b. CAKUPAN ANGKA (baca scopeNote): angka utama di summary WAJIB memakai periodReport (akumulasi periode) dan sebutkan periodenya, mis. 'dalam 7 hari terakhir'. Angka todaySummary hanya boleh dikutip bila jelas ditulis 'hari ini'. Jangan mencampur keduanya.",
           "3. Tulis headline (maks. 16 kata), summary (2 kalimat padat), dan tepat 3 actions yang BERBEDA & tidak saling mengulang (mis. 1 aksi tekan limbah/promo sore, 1 aksi tambah batch/kloter produk yang habis awal, 1 aksi lengkapi HPP atau bundling/optimasi profit).",
           "4. Buat 1 whatsappPromo yang hangat, natural khas penjual jajanan Indonesia (siap copy-paste ke Status WA / Grup WA pelanggan). PRIORITASKAN mempromosikan produk dengan limbah terbesar (highestWaste) bila rasio terbuangnya tinggi — boleh dipasangkan sebagai paket hemat bersama produk terlaris — agar tidak mempromosikan produk yang sudah selalu habis duluan. Tanpa placeholder kaku seperti [NAMA TOKO] atau [ALAMAT].",
+          "FORMAT & ISTILAH: Tulis uang dengan format Indonesia 'Rp1.479.000' (titik pemisah ribuan, tanpa kata 'rupiah'), persen dengan koma desimal ('86,7%'). Jangan pernah menyebut 'laba bersih' karena biaya operasional belum dikurangi — gunakan 'laba kotor' (estimatedGrossProfit) atau 'laba setelah limbah & bonus' (estimatedProfitAfterLoss).",
           "5. Gunakan Bahasa Indonesia alami, teks polos tanpa tanda bintang Markdown (**), dan JANGAN menyebut nama field teknis JSON seperti 'costPerUnit', 'null', 'recommendedTomorrow', atau 'soldOutDays'.",
         ].join("\n");
 
@@ -151,7 +156,9 @@ export async function POST(request: Request) {
       fallbackReason:
         context.periodReport.totalProduced === 0
           ? "Belum ada data produksi pada periode ini"
-          : "GEMINI_API_KEY belum dikonfigurasi",
+          : quota && !quota.ok
+            ? quota.reason
+            : "GEMINI_API_KEY belum dikonfigurasi",
       insights: buildDeterministicInsightsFallback(context),
     });
   } catch {

@@ -1,3 +1,4 @@
+import { toCsvDocument, toCsvLine } from "./csv-export";
 import { addDays } from "./formatting";
 import {
   calculateEstimatedRevenue,
@@ -33,6 +34,11 @@ export interface ProductFinancialRow {
   estimatedRevenue: number | null;
   estimatedCogsSold: number | null;
   estimatedGrossProfit: number | null;
+  /**
+   * Laba setelah memperhitungkan HPP unit yang terbuang & dibagikan:
+   * omzet − HPP × seluruh unit dibuat. Null jika harga/HPP belum lengkap.
+   */
+  estimatedProfitAfterLoss: number | null;
   estimatedWasteCost: number | null;
   soldOutDays: number;
   hasPrice: boolean;
@@ -64,6 +70,10 @@ export interface FinancialReport {
   revenueMissingProducts: number;
   estimatedCogsSold: number | null;
   estimatedGrossProfit: number | null;
+  /** Total laba setelah limbah & bonus (produk ber-harga & ber-HPP saja). */
+  estimatedProfitAfterLoss: number | null;
+  /** HPP unit terbuang + dibagikan pada produk ber-harga & ber-HPP. */
+  estimatedLossCost: number | null;
   profitCoveredProducts: number;
   profitMissingProducts: number;
   estimatedWasteCost: number | null;
@@ -146,6 +156,7 @@ export function computeFinancialReport(
     hasAnyCost: boolean;
     allHaveCost: boolean;
     profitSum: number;
+    lossCostSum: number;
     hasAnyProfitPair: boolean;
     allHaveProfitPair: boolean;
     wasteCostSum: number;
@@ -184,6 +195,7 @@ export function computeFinancialReport(
       hasAnyCost: false,
       allHaveCost: true,
       profitSum: 0,
+      lossCostSum: 0,
       hasAnyProfitPair: false,
       allHaveProfitPair: true,
       wasteCostSum: 0,
@@ -216,6 +228,7 @@ export function computeFinancialReport(
     if (price !== null && unitCost !== null) {
       existing.hasAnyProfitPair = true;
       existing.profitSum += (price - unitCost) * r.soldQty;
+      existing.lossCostSum += unitCost * (r.wastedQty + r.sharedQty);
     } else {
       existing.allHaveProfitPair = false;
     }
@@ -229,6 +242,7 @@ export function computeFinancialReport(
 
   let totalCogsAcc = 0;
   let totalProfitAcc = 0;
+  let totalLossCostAcc = 0;
   let profitCoveredProducts = 0;
   let profitMissingProducts = 0;
 
@@ -244,6 +258,8 @@ export function computeFinancialReport(
     const estimatedGrossProfit =
       acc.hasAnyProfitPair && acc.allHaveProfitPair ? acc.profitSum : null;
     const estimatedWasteCost = acc.hasAnyWasteCost ? acc.wasteCostSum : null;
+    const estimatedProfitAfterLoss =
+      estimatedGrossProfit !== null ? acc.profitSum - acc.lossCostSum : null;
 
     if (estimatedRevenue !== null) {
       totalRevenueAcc += estimatedRevenue;
@@ -254,6 +270,7 @@ export function computeFinancialReport(
 
     if (estimatedGrossProfit !== null) {
       totalProfitAcc += estimatedGrossProfit;
+      totalLossCostAcc += acc.lossCostSum;
       if (estimatedCogsSold !== null) totalCogsAcc += estimatedCogsSold;
       profitCoveredProducts += 1;
     } else {
@@ -282,6 +299,7 @@ export function computeFinancialReport(
       estimatedRevenue,
       estimatedCogsSold,
       estimatedGrossProfit,
+      estimatedProfitAfterLoss,
       estimatedWasteCost,
       soldOutDays: acc.soldOutDays,
       hasPrice: acc.allHavePrice && acc.hasAnyPrice,
@@ -370,6 +388,9 @@ export function computeFinancialReport(
     revenueMissingProducts,
     estimatedCogsSold: profitCoveredProducts > 0 ? totalCogsAcc : null,
     estimatedGrossProfit: profitCoveredProducts > 0 ? totalProfitAcc : null,
+    estimatedProfitAfterLoss:
+      profitCoveredProducts > 0 ? totalProfitAcc - totalLossCostAcc : null,
+    estimatedLossCost: profitCoveredProducts > 0 ? totalLossCostAcc : null,
     profitCoveredProducts,
     profitMissingProducts,
     estimatedWasteCost,
@@ -383,41 +404,91 @@ export function computeFinancialReport(
   };
 }
 
-function escapeCsv(val: string | number | null | undefined): string {
-  if (val === null || val === undefined) return "";
-  const str = String(val);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 export function buildFinancialReportCsv(report: FinancialReport): string {
-  const header = [
-    "Tanggal",
-    "Dibuat",
-    "Terjual",
-    "Dibagikan",
-    "Terbuang",
-    "Est. Omzet (Rp)",
-    "Est. Biaya Terbuang (Rp)",
-  ]
-    .map(escapeCsv)
-    .join(",");
-
-  const rows = report.daily.map((d) =>
-    [
-      d.date,
-      d.produced,
-      d.sold,
-      d.shared,
-      d.wasted,
-      d.revenue,
-      d.wasteCost,
-    ]
-      .map(escapeCsv)
-      .join(",")
+  const lines: string[] = [];
+  lines.push(
+    toCsvLine([
+      `Laporan Usaha LarisRapi ${report.startDate} s.d. ${report.endDate} (${report.periodDays} hari)`,
+    ])
   );
+  lines.push("");
+  lines.push(toCsvLine(["RINGKASAN"]));
+  lines.push(toCsvLine(["Omzet estimasi (Rp)", report.estimatedRevenue ?? "Belum ada harga jual"]));
+  lines.push(toCsvLine(["Laba kotor estimasi (Rp)", report.estimatedGrossProfit ?? "HPP belum lengkap"]));
+  lines.push(
+    toCsvLine([
+      "Laba setelah limbah & bonus (Rp)",
+      report.estimatedProfitAfterLoss ?? "HPP belum lengkap",
+    ])
+  );
+  lines.push(toCsvLine(["Kerugian limbah (Rp)", report.estimatedWasteCost ?? "HPP belum lengkap"]));
+  lines.push(toCsvLine(["Unit dibuat", report.totalProduced]));
+  lines.push(toCsvLine(["Unit terjual", report.totalSold]));
+  lines.push(toCsvLine(["Unit terbuang", report.totalWasted]));
+  if (report.profitMissingProducts > 0) {
+    lines.push(
+      toCsvLine([
+        "Catatan",
+        `${report.profitMissingProducts} produk belum memiliki harga jual/HPP sehingga belum masuk perhitungan laba.`,
+      ])
+    );
+  }
 
-  return `\uFEFF${[header, ...rows].join("\r\n")}`;
+  lines.push("");
+  lines.push(toCsvLine(["PER PRODUK"]));
+  lines.push(
+    toCsvLine([
+      "Produk",
+      "Satuan",
+      "Dibuat",
+      "Terjual",
+      "Dibagikan",
+      "Terbuang",
+      "Efisiensi Jual (%)",
+      "Est. Omzet (Rp)",
+      "Est. Laba Kotor (Rp)",
+      "Laba Setelah Limbah & Bonus (Rp)",
+      "Est. Biaya Terbuang (Rp)",
+      "Hari Habis Sebelum Tutup",
+    ])
+  );
+  for (const p of report.perProduct) {
+    lines.push(
+      toCsvLine([
+        p.productName,
+        p.unit,
+        p.producedQty,
+        p.soldQty,
+        p.sharedQty,
+        p.wastedQty,
+        Math.round(p.sellThroughRate * 1000) / 10,
+        p.estimatedRevenue ?? "",
+        p.estimatedGrossProfit ?? "HPP belum diisi",
+        p.estimatedProfitAfterLoss ?? "HPP belum diisi",
+        p.estimatedWasteCost ?? "",
+        p.soldOutDays,
+      ])
+    );
+  }
+
+  lines.push("");
+  lines.push(toCsvLine(["HARIAN"]));
+  lines.push(
+    toCsvLine([
+      "Tanggal",
+      "Dibuat",
+      "Terjual",
+      "Dibagikan",
+      "Terbuang",
+      "Est. Omzet (Rp)",
+      "Est. Biaya Terbuang (Rp)",
+    ])
+  );
+  for (const d of report.daily) {
+    lines.push(
+      toCsvLine([d.date, d.produced, d.sold, d.shared, d.wasted, d.revenue, d.wasteCost])
+    );
+  }
+
+  return toCsvDocument(lines);
 }

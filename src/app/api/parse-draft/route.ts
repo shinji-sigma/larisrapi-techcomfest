@@ -11,12 +11,13 @@ import {
   getGeminiConfig,
   parseJsonBody,
 } from "@/server/gemini";
+import { takeAiQuota } from "@/server/rate-limit";
 
 const ParseRequestSchema = z.object({
   rawInput: z.string().trim().min(1).max(4000),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  products: z.array(ProductSchema),
-  existingRecords: z.array(DailyRecordSchema).default([]),
+  products: z.array(ProductSchema).max(200),
+  existingRecords: z.array(DailyRecordSchema).max(1000).default([]),
 });
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -109,8 +110,9 @@ export async function POST(request: Request) {
     const { rawInput, date, products, existingRecords } = parsed.data;
     const activeCount = products.filter((p) => p.isActive).length;
     const cfg = getGeminiConfig();
+    const quota = cfg ? takeAiQuota(request) : null;
 
-    if (cfg) {
+    if (cfg && quota?.ok) {
       try {
         const catalogSummary = products.map((p) => ({
           id: p.id,
@@ -172,6 +174,19 @@ export async function POST(request: Request) {
           validated.data.aiSummary?.trim() ||
           buildLocalFallbackSummary(drafts, activeCount);
 
+        // Jaring pengaman deterministik: jangan klaim "berhasil" bila validator
+        // menemukan neraca stok yang tidak masuk akal.
+        const invalidBalance = drafts.filter((d) =>
+          d.issues.some((i) => i.code === "OUTFLOW_EXCEEDS_PRODUCED")
+        );
+        if (invalidBalance.length > 0) {
+          const names = invalidBalance
+            .map((d) => d.detectedProductName)
+            .filter(Boolean)
+            .join(", ");
+          aiSummary = `Angka ${names || "pada draft"} tidak seimbang (jumlah keluar melebihi jumlah dibuat) — periksa dan perbaiki sebelum menyimpan.`;
+        }
+
         if (activeCount === 0 && (hasGlobalRequest || drafts.length === 0)) {
           aiSummary =
             "Belum ada produk aktif di katalog Anda — tambahkan produk pertama di menu Produk atau muat simulasi demo terlebih dahulu.";
@@ -211,9 +226,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       engine: "deterministic-local-parser",
-      mode: "local-only",
+      mode: quota && !quota.ok ? "local-fallback" : "local-only",
       aiSummary: buildLocalFallbackSummary(drafts, activeCount),
-      fallbackReason: null,
+      fallbackReason: quota && !quota.ok ? quota.reason : null,
       drafts,
     });
   } catch {

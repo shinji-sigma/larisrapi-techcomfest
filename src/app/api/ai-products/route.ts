@@ -12,6 +12,7 @@ import {
   getGeminiConfig,
   parseJsonBody,
 } from "@/server/gemini";
+import { takeAiQuota } from "@/server/rate-limit";
 
 const AiProductsRequestSchema = z.object({
   mode: z.enum(["text", "table", "image"]),
@@ -21,12 +22,12 @@ const AiProductsRequestSchema = z.object({
     .enum(["image/jpeg", "image/png", "image/webp"])
     .optional(),
   imageBase64: z.string().max(8_000_000).optional(),
-  existingProducts: z.array(ProductSchema).default([]),
+  existingProducts: z.array(ProductSchema).max(200).default([]),
 });
 
 const AiProductsResponseSchema = z.object({
   aiSummary: z.string().default(""),
-  products: z.array(AiProductCandidateSchema),
+  products: z.array(AiProductCandidateSchema).max(300),
 });
 
 const GEMINI_PRODUCTS_SCHEMA = {
@@ -61,11 +62,15 @@ const GEMINI_PRODUCTS_SCHEMA = {
 
 export async function POST(request: Request) {
   try {
-    const bodyResult = await parseJsonBody(request);
+    const bodyResult = await parseJsonBody(request, 10 * 1024 * 1024);
     if (!bodyResult.ok) {
       return NextResponse.json(
-        { error: "Format JSON tidak valid." },
-        { status: 400 }
+        {
+          error: bodyResult.tooLarge
+            ? "Ukuran file/foto terlalu besar. Coba file yang lebih kecil."
+            : "Format JSON tidak valid.",
+        },
+        { status: bodyResult.tooLarge ? 413 : 400 }
       );
     }
 
@@ -101,9 +106,21 @@ export async function POST(request: Request) {
     }
 
     const cfg = getGeminiConfig();
-    let fallbackReason: string | null = null;
+    const quota = cfg ? takeAiQuota(request) : null;
+    let fallbackReason: string | null =
+      quota && !quota.ok ? quota.reason : null;
 
-    if (cfg) {
+    if (cfg && quota && !quota.ok && mode === "image") {
+      return NextResponse.json(
+        { error: quota.reason, fallbackReason: quota.reason },
+        {
+          status: 429,
+          headers: { "Retry-After": String(quota.retryAfterSec) },
+        }
+      );
+    }
+
+    if (cfg && quota?.ok) {
       try {
         const existingNamesHint =
           existingProducts.length > 0

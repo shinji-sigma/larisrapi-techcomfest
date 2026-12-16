@@ -96,6 +96,7 @@ export function validateDraftItem(
   }
 
   // 3. Validasi neraca stok deterministik
+  const unitLabel = matchedProduct?.unit?.trim() || "unit";
   if (allNumericValid) {
     const produced = draft.producedQty as number;
     const sold = draft.soldQty as number;
@@ -128,7 +129,7 @@ export function validateDraftItem(
         field: "soldOutBeforeClose",
         severity: "error",
         code: "SOLD_OUT_WITH_REMAINING",
-        message: `Masih ada sisa ${remaining} unit, sehingga tidak konsisten dengan penanda 'Stok habis sebelum tutup'.`,
+        message: `Masih ada sisa ${remaining} ${unitLabel}, sehingga tidak konsisten dengan penanda 'Stok habis sebelum tutup'.`,
       });
     }
 
@@ -138,7 +139,7 @@ export function validateDraftItem(
         field: "soldOutBeforeClose",
         severity: "warning",
         code: "SOLD_OUT_WITH_WASTE",
-        message: `Ada ${wasted} unit terbuang meski ditandai habis sebelum tutup. Pastikan memang ada barang rusak sebelum stok habis.`,
+        message: `Ada ${wasted} ${unitLabel} terbuang meski ditandai habis sebelum tutup. Pastikan memang ada barang rusak sebelum stok habis.`,
       });
     }
 
@@ -147,7 +148,7 @@ export function validateDraftItem(
         field: "general",
         severity: "warning",
         code: "UNCLASSIFIED_REMAINING",
-        message: `Masih tersisa ${remaining} unit yang belum masuk terjual, dibagikan, atau terbuang. Jika memang masih disimpan/tersisa di etalase, Anda tetap boleh menyimpan.`,
+        message: `Masih tersisa ${remaining} ${unitLabel} yang belum masuk terjual, dibagikan, atau terbuang. Jika memang masih disimpan/tersisa di etalase, Anda tetap boleh menyimpan.`,
       });
     }
   }

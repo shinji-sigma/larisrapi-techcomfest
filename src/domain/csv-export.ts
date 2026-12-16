@@ -6,20 +6,49 @@ import type {
   DailyRecord,
   Product,
   ProductionRecommendation,
+  RecommendationReasonCode,
 } from "./types";
 
-function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+/**
+ * Pemisah kolom ";" mengikuti pengaturan regional Microsoft Excel Indonesia
+ * (pemisah daftar ";" dan desimal ","), sehingga file langsung terbuka rapi
+ * per kolom saat diklik dua kali. Google Sheets & LibreOffice mendeteksi ";"
+ * secara otomatis.
+ */
+export const CSV_SEPARATOR = ";";
+
+export type CsvCell = string | number | boolean | null | undefined;
+
+export function escapeCsvCell(value: CsvCell): string {
   if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (/[",\r\n]/.test(str)) {
+  let str: string;
+  if (typeof value === "number") {
+    // Desimal Indonesia memakai koma (30,7), bilangan bulat apa adanya
+    str = Number.isInteger(value) ? String(value) : String(value).replace(".", ",");
+  } else {
+    str = String(value);
+  }
+  if (/[";\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
 }
 
-function toCsvLine(cells: Array<string | number | boolean | null | undefined>): string {
-  return cells.map(escapeCsvCell).join(",");
+export function toCsvLine(cells: CsvCell[]): string {
+  return cells.map(escapeCsvCell).join(CSV_SEPARATOR);
 }
+
+/** Gabungkan baris menjadi dokumen CSV ber-BOM UTF-8 (aman untuk Excel). */
+export function toCsvDocument(lines: string[]): string {
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
+export const REASON_LABEL_ID: Record<RecommendationReasonCode, string> = {
+  SOLD_OUT_BOOST: "Naikkan (sering habis awal)",
+  HIGH_WASTE_REDUCE: "Turunkan (limbah tinggi)",
+  STABLE_BUFFER: "Stabil (+5% buffer)",
+  INSUFFICIENT_HISTORY: "Data belum cukup",
+};
 
 export function buildRecordsCsv(
   records: DailyRecord[],
@@ -74,7 +103,7 @@ export function buildRecordsCsv(
   });
 
   // BOM UTF-8 agar Microsoft Excel Indonesia langsung membaca karakter & pemisah dengan benar
-  return `\uFEFF${[header, ...rows].join("\r\n")}`;
+  return toCsvDocument([header, ...rows]);
 }
 
 export interface PlanExportRow {
@@ -112,11 +141,11 @@ export function buildProductionPlanCsv(
       rec.recommendedQty,
       plannedQty,
       plannedQty - rec.recommendedQty,
-      rec.reasonCode,
+      REASON_LABEL_ID[rec.reasonCode] ?? rec.reasonCode,
       estModal ?? "",
       userNote.trim(),
     ]);
   });
 
-  return `\uFEFF${[header, ...body].join("\r\n")}`;
+  return toCsvDocument([header, ...body]);
 }

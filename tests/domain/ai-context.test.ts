@@ -51,4 +51,14 @@ describe("ai-context deterministik", () => {
     expect(fb.headline.toLowerCase()).not.toContain("sehat");
     expect(fb.actions.length).toBeGreaterThanOrEqual(1);
   });
+  it("menyertakan rincian tanggal & jam habis sebelum tutup serta catatan cakupan periode", () => {
+    const ctx = buildStoreAiContext(anchor, 7, seed.products, seed.records);
+    const risol = ctx.productsBreakdown.find((p) => p.name === "Risoles Mayo");
+    expect(risol?.soldOutEvents.length).toBe(risol?.soldOutDays);
+    expect(risol?.soldOutEvents.length).toBeGreaterThan(0);
+    expect(risol?.soldOutEvents[0].date).toBe(anchor);
+    expect(risol?.soldOutEvents[0].time).toMatch(/^\d{2}:\d{2}$/);
+    expect(ctx.scopeNote).toContain("7 hari");
+    expect(ctx.scopeNote).toContain(anchor);
+  });
 });

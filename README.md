@@ -17,7 +17,7 @@ Penjual roti dan jajanan harian (3–10 jenis produk) sering menghadapi dua kebo
 **LarisRapi** menyelesaikannya dengan pendekatan **Hybrid AI Extractor + Deterministic Core**:
 - **Input secepat mengirim chat**: ketik bahasa sehari-hari (*"Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang"*), **input suara (`id-ID`)**, atau form manual.
 - **Wajib Pemeriksaan & Koreksi Draft**: tidak ada angka yang langsung tersimpan tanpa review dan validasi neraca stok (`terjual + dibagikan + terbuang <= dibuat`).
-- **100% Perhitungan Deterministik di Kode**: neraca stok, estimasi biaya barang terbuang (hanya jika HPP per unit tersedia), status stok habis sebelum tutup, laporan keuangan/limbah, dan **saran acuan produksi besok** dihitung secara deterministik & transparan (bukan tebakan AI), teruji oleh 39 unit test otomatis.
+- **100% Perhitungan Deterministik di Kode**: neraca stok, estimasi biaya barang terbuang (hanya jika HPP per unit tersedia), status stok habis sebelum tutup, laporan keuangan/limbah, dan **saran acuan produksi besok** dihitung secara deterministik & transparan (bukan tebakan AI), teruji oleh 45 unit test otomatis.
 
 ---
 
@@ -27,8 +27,8 @@ Penjual roti dan jajanan harian (3–10 jenis produk) sering menghadapi dua kebo
 2. **Pencatatan Bahasa Sehari-hari, Suara & Manual + Review Draft (`/catat`)** — ekstraksi cerita bebas/WhatsApp & konversi satuan (`lusin`, `kodi`, `loyang`), dukungan `"semua terjual habis"` (termasuk pengecualian `"kecuali ..."`), penjelasan AI 1 kalimat, penanda angka hasil kalkulasi `'sisanya'`, validasi angka ketat, serta integrasi **Gemini 3.5 Flash Lite** (opsional) dengan *retry* & *fallback* otomatis ke parser lokal deterministik.
 3. **Dashboard Harian, Bar Komposisi & Asisten Strategi AI (`/`)** — ringkasan angka `tabular-nums`, bar komposisi per produk interaktif saat di-hover/klik, sorotan stok habis sebelum tutup, estimasi biaya terbuang berdasarkan cakupan HPP, serta **Asisten Strategi AI** (3 aksi besok + draf promo WhatsApp siap salin) dan **Drawer Tanya AI** berbasis data deterministik.
 4. **Rencana Produksi Besok Deterministik + Cetak Dapur & CSV (`/rencana-besok`)** — *Weighted Moving Average* 7 hari, *stockout boost* (+10–15%), pengurangan saat *waste* > 15%, guardrail ±25%, penjelasan rumus terbuka, kontrol stepper taktil, **Cetak Daftar Dapur**, dan **Unduh CSV**.
-5. **Riwayat & Tren 7/14 Hari + Ekspor CSV (`/riwayat`)** — grafik tren, efisiensi jual, filter per produk, dan ekspor CSV siap buka di Excel.
-6. **Laporan Usaha & Limbah 7/30/90 Hari + Cetak/PDF (`/laporan`)** — estimasi omzet, laba kotor (hanya menghitung produk yang memiliki harga jual **dan** HPP), kerugian limbah, grafik Recharts, ekspor CSV, cetak/PDF, serta ringkasan Asisten Strategi AI.
+5. **Riwayat & Tren 7/14 Hari + Ekspor CSV & Cetak/PDF (`/riwayat`)** — grafik tren, efisiensi jual, filter per produk, ekspor CSV format Excel Indonesia (pemisah `;`, desimal koma), dan cetak/PDF.
+6. **Laporan Usaha & Limbah 7/30/90 Hari + Cetak/PDF (`/laporan`)** — estimasi omzet, laba kotor (hanya menghitung produk yang memiliki harga jual **dan** HPP), **laba setelah limbah & bonus** (omzet − HPP seluruh unit dibuat), kerugian limbah, grafik Recharts, ekspor CSV, cetak/PDF, serta ringkasan Asisten Strategi AI.
 7. **Kelola Produk & Pembuat Produk Otomatis AI (`/produk`)** — tambah produk otomatis dari **1 kata/teks**, **foto daftar harga (Gemini Vision)**, atau **file CSV/Excel** lengkap dengan alias parser otomatis anti-bentrok, acuan awal, dan HPP opsional.
 
 ---
@@ -60,10 +60,20 @@ Disarankan menjalankan `npm run start` di balik **PM2** (`pm2 start npm --name l
 
 ---
 
+## Keamanan, Privasi & Kinerja
+
+- **Data privat di perangkat**: produk & catatan tersimpan di `localStorage` browser pengguna (tanpa login, tanpa database pusat). Cadangan bisa diekspor/impor sebagai JSON.
+- **API key aman di server**: `GEMINI_API_KEY` hanya dibaca oleh route API Next.js dan tidak pernah dikirim ke browser.
+- **Pembatas laju AI**: maksimal 8 permintaan AI/menit per IP dan 13/menit global (di bawah kuota Gemini free tier). Saat batas tercapai, aplikasi **otomatis memakai mesin deterministik lokal** sehingga tetap berfungsi tanpa error.
+- **Validasi input ketat**: semua payload API divalidasi Zod dengan batas ukuran body & jumlah data; AI tidak bisa mengubah angka — validator deterministik yang memutuskan draft boleh disimpan.
+- **AI ter-grounding**: prompt hanya berisi angka hasil hitungan sistem beserta catatan cakupan periode, rincian tanggal/jam stok habis, dan catatan HPP yang belum lengkap.
+- **Ringan**: grafik (Recharts) dan parser Excel (SheetJS) dimuat terpisah hanya saat dibutuhkan; semua halaman dirender statis (First Load JS ±140 KB).
+- `npm audit --omit=dev`: 0 kerentanan.
+
 ## Pengujian & Verifikasi
 
 ```bash
-npm test          # 39 unit test engine deterministik (Vitest)
+npm test          # 45 unit test engine deterministik + rate limit (Vitest)
 npm run typecheck # Pengecekan tipe TypeScript
 npm run build     # Build produksi Next.js
 ```

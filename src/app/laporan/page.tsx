@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiAdvisorPanel } from "@/components/ai/AiAdvisorPanel";
-import { RevenueChart } from "@/components/reports/RevenueChart";
+import { RevenueChart } from "@/components/charts/LazyCharts";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   buildFinancialReportCsv,
@@ -197,6 +197,23 @@ export default function LaporanPage() {
                 ? `${report.profitCoveredProducts} produk lengkap · ${report.profitMissingProducts} tanpa HPP/harga`
                 : "Omzet − HPP terjual"}
             </p>
+            {report.estimatedProfitAfterLoss !== null && (
+              <p
+                className="mt-1.5 text-[11px] text-neutral-600 tabular"
+                title="Omzet dikurangi HPP seluruh unit yang dibuat, termasuk unit terbuang dan dibagikan"
+              >
+                Setelah limbah & bonus:{" "}
+                <span
+                  className={`font-semibold ${
+                    report.estimatedProfitAfterLoss < 0
+                      ? "text-rose-600"
+                      : "text-neutral-900"
+                  }`}
+                >
+                  {formatRupiah(report.estimatedProfitAfterLoss)}
+                </span>
+              </p>
+            )}
           </div>
 
           <div className="p-5">
@@ -423,8 +440,11 @@ export default function LaporanPage() {
             <strong className="font-medium text-neutral-800">
               harga jual dan HPP
             </strong>
-            , serta belum dikurangi biaya operasional tetap (listrik, gas,
-            sewa).
+
+            . Laba kotor = omzet − HPP unit terjual; angka &quot;setelah limbah
+            &amp; bonus&quot; juga mengurangi HPP unit yang terbuang dan
+            dibagikan. Keduanya belum dikurangi biaya operasional tetap
+            (listrik, gas, sewa).
           </p>
         </div>
         <Link

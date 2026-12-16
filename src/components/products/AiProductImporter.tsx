@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import * as XLSX from "xlsx";
 import {
   Camera,
   Check,
@@ -128,6 +127,8 @@ export function AiProductImporter({
         csvText = await file.text();
       } else {
         const buffer = await file.arrayBuffer();
+        // Muat parser Excel hanya saat dibutuhkan agar halaman tetap ringan
+        const XLSX = await import("xlsx");
         const workbook = XLSX.read(buffer, { type: "array" });
         const firstSheet = workbook.SheetNames[0];
         if (!firstSheet) throw new Error("Sheet Excel kosong.");

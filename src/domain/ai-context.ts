@@ -15,6 +15,8 @@ export interface StoreAiContext {
   anchorDate: string;
   tomorrowDate: string;
   periodDays: ReportPeriodDays;
+  /** Penjelasan cakupan angka agar AI tidak mencampur angka hari ini dan periode. */
+  scopeNote: string;
   activeProductCount: number;
   todaySummary: {
     recordedCount: number;
@@ -41,6 +43,8 @@ export interface StoreAiContext {
     wasteRatePct: number;
     estimatedRevenue: number | null;
     estimatedGrossProfit: number | null;
+    /** Omzet − HPP seluruh unit dibuat (sudah memotong limbah & bonus). */
+    estimatedProfitAfterLoss: number | null;
     profitCoveredProducts: number;
     profitMissingProducts: number;
     estimatedWasteCost: number | null;
@@ -74,6 +78,8 @@ export interface StoreAiContext {
     wasteRate: number;
     wasteRatePct: number;
     soldOutDays: number;
+    /** Tanggal & jam habis sebelum tutup dalam periode (terbaru dulu). */
+    soldOutEvents: Array<{ date: string; time: string | null }>;
     estimatedRevenue: number | null;
     estimatedWasteCost: number | null;
     estimatedGrossProfit: number | null;
@@ -120,6 +126,18 @@ export function buildStoreAiContext(
 
   const activeProducts = products.filter((p) => p.isActive);
 
+  const soldOutByProduct = new Map<string, Array<{ date: string; time: string | null }>>();
+  for (const r of records) {
+    if (!r.soldOutBeforeClose) continue;
+    if (r.date < report.startDate || r.date > anchorDate) continue;
+    const list = soldOutByProduct.get(r.productId) ?? [];
+    list.push({ date: r.date, time: r.soldOutTime });
+    soldOutByProduct.set(r.productId, list);
+  }
+  for (const list of soldOutByProduct.values()) {
+    list.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   let tomorrowCostSum = 0;
   let tomorrowCovered = 0;
   let tomorrowMissing = 0;
@@ -149,6 +167,7 @@ export function buildStoreAiContext(
       wasteRate: perf?.wasteRate ?? 0,
       wasteRatePct: toPct1(perf?.wasteRate ?? 0),
       soldOutDays: perf?.soldOutDays ?? 0,
+      soldOutEvents: (soldOutByProduct.get(p.id) ?? []).slice(0, 15),
       estimatedRevenue: perf?.estimatedRevenue ?? null,
       estimatedWasteCost: perf?.estimatedWasteCost ?? null,
       estimatedGrossProfit: perf?.estimatedGrossProfit ?? null,
@@ -180,6 +199,7 @@ export function buildStoreAiContext(
     anchorDate,
     tomorrowDate,
     periodDays,
+    scopeNote: `periodReport dan productsBreakdown = akumulasi ${periodDays} hari (${report.startDate} s.d. ${anchorDate}). todaySummary = HANYA hari ${anchorDate}. soldOutDays = jumlah hari habis sebelum tutup dalam ${periodDays} hari tersebut; rincian tanggal & jamnya ada di soldOutEvents. recommendationReason memakai jendela 3 hari terakhir untuk sinyal habis/limbah.`,
     activeProductCount: activeProducts.length,
     todaySummary: {
       recordedCount: daily.recordedProductCount,
@@ -208,6 +228,7 @@ export function buildStoreAiContext(
       wasteRatePct: toPct1(report.wasteRate),
       estimatedRevenue: report.estimatedRevenue,
       estimatedGrossProfit: report.estimatedGrossProfit,
+      estimatedProfitAfterLoss: report.estimatedProfitAfterLoss,
       profitCoveredProducts: report.profitCoveredProducts,
       profitMissingProducts: report.profitMissingProducts,
       estimatedWasteCost: report.estimatedWasteCost,
@@ -303,7 +324,7 @@ export function buildDeterministicInsightsFallback(
     actions.push({
       category: "stockout",
       title: `Tambah batch ${first.name}`,
-      detail: `${first.name} habis sebelum tutup${
+      detail: `${first.name} habis sebelum tutup hari ini${
         first.soldOutTime ? ` pukul ${first.soldOutTime}` : ""
       }. Naikkan target besok ke ${prod?.recommendedTomorrow ?? "-"} unit atau bagi menjadi 2 kloter agar stok sore tetap tersedia.`,
     });

@@ -11,7 +11,7 @@ describe("csv-export deterministik", () => {
     expect(csv.startsWith("\uFEFF")).toBe(true);
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
     expect(lines).toHaveLength(5); // 1 header + 4 baris
-    expect(lines[0]).toContain("Tanggal,Produk,Satuan,Dibuat,Terjual");
+    expect(lines[0]).toContain("Tanggal;Produk;Satuan;Dibuat;Terjual");
   });
 
   it("menghasilkan CSV rencana produksi besok lengkap dengan selisih dan catatan berkoma", () => {
@@ -35,7 +35,18 @@ describe("csv-export deterministik", () => {
 
     const lines = csv.replace(/^\uFEFF/, "").split("\r\n");
     expect(lines).toHaveLength(1 + recs.length);
-    expect(lines[1]).toContain('"Pesanan arisan, ambil pagi"');
-    expect(lines[1]).toContain(",5,");
+    expect(lines[1]).toContain(";Pesanan arisan, ambil pagi");
+    expect(lines[1]).toContain(";5;");
+    // Status alasan memakai label Bahasa Indonesia, bukan kode internal
+    expect(csv).not.toMatch(/SOLD_OUT_BOOST|STABLE_BUFFER|HIGH_WASTE_REDUCE/);
+  });
+
+  it("memakai desimal koma dan meng-escape titik koma / kutip", () => {
+    const csv = buildRecordsCsv(
+      [{ ...seed.records[0], notes: 'Kata "pelanggan"; ramai' }],
+      seed.products
+    );
+    const row = csv.replace(/^\uFEFF/, "").split("\r\n")[1];
+    expect(row).toContain('"Kata ""pelanggan""; ramai"');
   });
 });

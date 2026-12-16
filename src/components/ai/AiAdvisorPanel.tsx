@@ -52,7 +52,7 @@ export function AiAdvisorPanel({
     insights: AiInsightsPayload;
     signature: string;
   } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   // Signature lengkap agar UI tahu jika ada perubahan produk (termasuk HPP) atau catatan lama
   const dataSignature = useMemo(() => {
@@ -84,7 +84,7 @@ export function AiAdvisorPanel({
     if (loading) return;
     setLoading(true);
     setError(null);
-    setCopied(false);
+    setCopyState("idle");
 
     const requestSignature = dataSignature;
     const requestPeriodDays = periodDays;
@@ -122,13 +122,29 @@ export function AiAdvisorPanel({
 
   const handleCopyPromo = async () => {
     if (!result) return;
+    const text = result.insights.whatsappPromo.message;
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(result.insights.whatsappPromo.message);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      ok = true;
     } catch {
-      // Abaikan jika clipboard diblokir browser
+      // Fallback untuk browser/WebView yang memblokir Clipboard API
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
     }
+    setCopyState(ok ? "copied" : "failed");
+    setTimeout(() => setCopyState("idle"), ok ? 2000 : 4000);
   };
 
   return (
@@ -245,27 +261,44 @@ export function AiAdvisorPanel({
                 <MessageCircle className="h-3.5 w-3.5 text-amber-700" />
                 Draf Promo WhatsApp · {result.insights.whatsappPromo.targetProduct}
               </span>
-              <button
-                type="button"
-                onClick={handleCopyPromo}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-[11px] font-medium text-amber-900 transition-all active:scale-95 cursor-pointer"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3 w-3 text-neutral-900" />
-                    Tersalin
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    Salin pesan
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyPromo}
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-[11px] font-medium text-amber-900 transition-all active:scale-95 cursor-pointer"
+                >
+                  {copyState === "copied" ? (
+                    <>
+                      <Check className="h-3 w-3 text-neutral-900" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Salin
+                    </>
+                  )}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(result.insights.whatsappPromo.message)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-[11px] font-medium text-white transition-all active:scale-95"
+                >
+                  <MessageCircle className="h-3 w-3" />
+                  Kirim ke WA
+                </a>
+              </div>
             </div>
-            <p className="text-xs text-neutral-700 leading-relaxed whitespace-pre-line">
+            <p className="text-xs text-neutral-700 leading-relaxed whitespace-pre-line select-all">
               {result.insights.whatsappPromo.message}
             </p>
+            {copyState === "failed" && (
+              <p role="status" className="text-[11px] text-rose-700">
+                Browser memblokir salin otomatis. Ketuk teks di atas untuk memilihnya, lalu salin manual.
+              </p>
+            )}
           </div>
         </div>
       )}
