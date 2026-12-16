@@ -1,0 +1,255 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Check,
+  Copy,
+  Flame,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Sparkles,
+  Tag,
+  TrendingDown,
+  Wallet,
+} from "lucide-react";
+import type { AiActionItem, AiInsightsPayload } from "@/domain/ai-context";
+import type { ReportPeriodDays } from "@/domain/financial-report";
+import type { DailyRecord, Product } from "@/domain/types";
+
+interface AiAdvisorPanelProps {
+  anchorDate: string;
+  periodDays: ReportPeriodDays;
+  products: Product[];
+  records: DailyRecord[];
+}
+
+function CategoryIcon({ category }: { category: AiActionItem["category"] }) {
+  switch (category) {
+    case "waste":
+      return <TrendingDown className="h-3.5 w-3.5 text-rose-600" />;
+    case "stockout":
+      return <Flame className="h-3.5 w-3.5 text-amber-600" />;
+    case "profit":
+      return <Wallet className="h-3.5 w-3.5 text-neutral-700" />;
+    case "promo":
+      return <Tag className="h-3.5 w-3.5 text-amber-700" />;
+  }
+}
+
+export function AiAdvisorPanel({
+  anchorDate,
+  periodDays,
+  products,
+  records,
+}: AiAdvisorPanelProps) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    engine: string;
+    mode: string;
+    insights: AiInsightsPayload;
+    signature: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Signature data agar UI tahu jika data berubah setelah analisis terakhir
+  const dataSignature = useMemo(
+    () =>
+      `${anchorDate}-${periodDays}-${products.length}-${records.length}-${records
+        .slice(-5)
+        .map((r) => `${r.id}:${r.soldQty}:${r.wastedQty}`)
+        .join("|")}`,
+    [anchorDate, periodDays, products.length, records]
+  );
+
+  const isStale = result !== null && result.signature !== dataSignature;
+
+  const handleAnalyze = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    setCopied(false);
+
+    try {
+      const res = await fetch("/api/ai-insights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          anchorDate,
+          periodDays,
+          products,
+          records,
+        }),
+      });
+      if (!res.ok) throw new Error("Gagal mengambil analisis");
+      const data = (await res.json()) as {
+        engine: string;
+        mode: string;
+        insights: AiInsightsPayload;
+      };
+      setResult({
+        engine: data.engine,
+        mode: data.mode,
+        insights: data.insights,
+        signature: dataSignature,
+      });
+    } catch {
+      setError("Tidak dapat memuat analisis AI saat ini. Coba lagi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyPromo = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.insights.whatsappPromo.message);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Abaikan jika clipboard diblokir browser
+    }
+  };
+
+  return (
+    <section className="no-print rounded-2xl border border-neutral-200/80 bg-white overflow-hidden">
+      <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200/70">
+        <div className="flex items-center gap-2.5">
+          <span className="h-7 w-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
+            <Sparkles className="h-3.5 w-3.5" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-950">
+              Asisten Strategi AI
+            </h2>
+            <p className="text-[11px] text-neutral-500">
+              {result
+                ? result.mode === "ai-gemini"
+                  ? `${result.engine} · Berbasis angka deterministik ${periodDays} hari`
+                  : "Mode lokal deterministik"
+                : `Analisis aksi besok & draf promo WhatsApp dari data ${periodDays} hari`}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleAnalyze}
+          disabled={loading || records.length === 0}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            result && !isStale
+              ? "border border-neutral-200/90 bg-[#FBFBFD] hover:bg-neutral-100 text-neutral-700"
+              : "bg-amber-700 hover:bg-amber-800 text-white"
+          }`}
+        >
+          {loading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : result ? (
+            <RefreshCw className="h-3.5 w-3.5" />
+          ) : (
+            <Sparkles className="h-3.5 w-3.5" />
+          )}
+          {loading
+            ? "Menganalisis..."
+            : result
+              ? isStale
+                ? "Perbarui Analisis"
+                : "Analisis Ulang"
+              : "Buat Analisis AI"}
+        </button>
+      </div>
+
+      {error && (
+        <div className="px-5 py-3 text-xs text-rose-700 bg-rose-50/70 border-b border-rose-200/70">
+          {error}
+        </div>
+      )}
+
+      {!result && !loading && (
+        <div className="px-5 py-4 bg-[#FBFBFD] flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+          <span>
+            Dapatkan 3 langkah operasional besok & draf pesan promo WA siap kirim
+            tanpa mengarang angka toko Anda.
+          </span>
+        </div>
+      )}
+
+      {loading && !result && (
+        <div className="p-5 space-y-3 animate-pulse">
+          <div className="h-4 w-2/3 rounded bg-neutral-100" />
+          <div className="h-3 w-full rounded bg-neutral-100" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+            <div className="h-20 rounded-xl bg-neutral-100" />
+            <div className="h-20 rounded-xl bg-neutral-100" />
+            <div className="h-20 rounded-xl bg-neutral-100" />
+          </div>
+        </div>
+      )}
+
+      {result && (
+        <div className="p-5 space-y-5 animate-enter">
+          {/* Headline & Ringkasan */}
+          <div className="space-y-1">
+            <p className="text-[15px] font-semibold text-neutral-950 leading-snug">
+              {result.insights.headline}
+            </p>
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              {result.insights.summary}
+            </p>
+          </div>
+
+          {/* 3 Aksi Taktis */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {result.insights.actions.map((action, idx) => (
+              <div
+                key={`${action.title}-${idx}`}
+                className="rounded-xl border border-neutral-200/80 bg-[#FBFBFD] p-3.5 space-y-1.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <CategoryIcon category={action.category} />
+                  <h3 className="text-xs font-semibold text-neutral-900">
+                    {action.title}
+                  </h3>
+                </div>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  {action.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* Draf Pesan Promo WA Siap Salin */}
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+                <MessageCircle className="h-3.5 w-3.5 text-amber-700" />
+                Draf Promo WhatsApp · {result.insights.whatsappPromo.targetProduct}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyPromo}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-[11px] font-medium text-amber-900 transition-all active:scale-95 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3 w-3 text-neutral-900" />
+                    Tersalin
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    Salin pesan
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="text-xs text-neutral-700 leading-relaxed whitespace-pre-line">
+              {result.insights.whatsappPromo.message}
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

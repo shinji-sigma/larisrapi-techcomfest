@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Bot,
   CalendarClock,
   ClipboardEdit,
   Croissant,
@@ -16,6 +17,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { AiAssistantDrawer } from "@/components/ai/AiAssistantDrawer";
 import { useAppStore } from "@/hooks/useAppStore";
 
 const NAV_ITEMS = [
@@ -38,6 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     importJson,
   } = useAppStore();
   const [notice, setNotice] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasAnyData = products.length > 0 || records.length > 0;
@@ -143,6 +146,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={() => setAiOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-900 bg-neutral-100 hover:bg-neutral-200/80 transition-all active:scale-95 cursor-pointer"
+              title="Tanya Asisten UMKM AI"
+            >
+              <Bot className="h-3.5 w-3.5 text-amber-700" />
+              <span>Tanya AI</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleLoadDemo}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-800 bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/70 transition-all active:scale-95 cursor-pointer"
               title="Muat simulasi demo 7 hari"
@@ -241,6 +254,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+
+      {/* Drawer Tanya Asisten UMKM AI */}
+      <AiAssistantDrawer open={aiOpen} onClose={() => setAiOpen(false)} />
     </div>
   );
 }

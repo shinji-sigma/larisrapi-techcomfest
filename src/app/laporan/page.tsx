@@ -12,6 +12,7 @@ import {
   Printer,
   Sparkles,
 } from "lucide-react";
+import { AiAdvisorPanel } from "@/components/ai/AiAdvisorPanel";
 import { RevenueChart } from "@/components/reports/RevenueChart";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
@@ -404,6 +405,14 @@ export default function LaporanPage() {
           </table>
         </div>
       </section>
+
+      {/* Asisten Strategi AI berbasis Laporan */}
+      <AiAdvisorPanel
+        anchorDate={today}
+        periodDays={periodDays}
+        products={products}
+        records={records}
+      />
 
       {/* Catatan Transparansi Akuntansi */}
       <div className="rounded-xl border border-neutral-200/80 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-neutral-500">

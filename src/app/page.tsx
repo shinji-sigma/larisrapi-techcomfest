@@ -11,6 +11,7 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
+import { AiAdvisorPanel } from "@/components/ai/AiAdvisorPanel";
 import { TrendChart } from "@/components/dashboard/TrendChart";
 import { CompositionBar } from "@/components/ui/CompositionBar";
 import {
@@ -420,6 +421,16 @@ function DashboardContent() {
           ))}
         </div>
       </section>
+
+      {/* Asisten Strategi AI (Aksi Besok & Draf Promo WA) */}
+      {records.length > 0 && (
+        <AiAdvisorPanel
+          anchorDate={selectedDate}
+          periodDays={7}
+          products={products}
+          records={records}
+        />
+      )}
 
       {/* Tren 7 Hari */}
       <section className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6">

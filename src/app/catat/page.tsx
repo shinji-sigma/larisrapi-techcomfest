@@ -32,20 +32,16 @@ import { useAppStore } from "@/hooks/useAppStore";
 
 const PRESET_EXAMPLES = [
   {
+    label: "Cerita WA & lusin (AI)",
+    text: "Pagi bikin donat 4 lusin, laku 35, 5 buat tetangga, sisanya udah keras dibuang. Risol bikin 30 ludes jam 2 siang karena ramai makan siang.",
+  },
+  {
     label: "Sisa dibuang",
     text: "Buat 40 donat, terjual 31, dibagikan 4, sisanya dibuang",
   },
   {
     label: "Habis awal",
     text: "Bikin 36 risoles, laku 36, habis sebelum tutup jam 14.30",
-  },
-  {
-    label: "3 produk sekaligus",
-    text: [
-      "Buat 40 donat, terjual 34, dibagikan 2, sisanya dibuang",
-      "Bikin 35 risoles, habis semua jam 14.15",
-      "Panggang roti cokelat 25, terjual 21, dibagikan 2, terbuang 2",
-    ].join("\n"),
   },
   {
     label: "Uji angka salah",
@@ -56,6 +52,7 @@ const PRESET_EXAMPLES = [
 interface ParseMeta {
   engine: string;
   mode: "ai-hybrid" | "local-only" | "local-fallback";
+  aiSummary?: string | null;
   fallbackReason?: string | null;
 }
 
@@ -158,6 +155,7 @@ function CatatPageContent() {
       const data = (await response.json()) as {
         engine: string;
         mode?: "ai-hybrid" | "local-only" | "local-fallback";
+        aiSummary?: string | null;
         fallbackReason?: string | null;
         drafts: DraftRecordItem[];
       };
@@ -166,6 +164,7 @@ function CatatPageContent() {
       setParseMeta({
         engine: data.engine,
         mode: data.mode ?? "local-only",
+        aiSummary: data.aiSummary ?? null,
         fallbackReason: data.fallbackReason ?? null,
       });
     } catch {
@@ -590,6 +589,13 @@ function CatatPageContent() {
           </div>
         ) : (
           <>
+            {parseMeta?.aiSummary && (
+              <div className="animate-enter rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950">
+                <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>{parseMeta.aiSummary}</span>
+              </div>
+            )}
+
             <div className="space-y-3">
               {drafts.map((draft) => (
                 <DraftReviewCard
