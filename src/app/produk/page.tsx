@@ -5,6 +5,11 @@ import { Check, Pencil, Sparkles, Trash2, X } from "lucide-react";
 import { AiProductImporter } from "@/components/products/AiProductImporter";
 import { formatRupiah } from "@/domain/formatting";
 import type { Product } from "@/domain/types";
+import {
+  formatRupiahForInput,
+  parseQuantityText,
+  parseRupiahText,
+} from "@/domain/number-input";
 import { useAppStore } from "@/hooks/useAppStore";
 
 interface ProductFormState {
@@ -43,10 +48,8 @@ export default function ProdukPage() {
       name: product.name,
       aliasesText: product.aliases.join(", "),
       unit: product.unit,
-      costPerUnitText:
-        product.costPerUnit !== null ? String(product.costPerUnit) : "",
-      sellingPriceText:
-        product.sellingPrice !== null ? String(product.sellingPrice) : "",
+      costPerUnitText: formatRupiahForInput(product.costPerUnit),
+      sellingPriceText: formatRupiahForInput(product.sellingPrice),
       defaultBatchQtyText: String(product.defaultBatchQty),
       isActive: product.isActive,
     });
@@ -68,37 +71,29 @@ export default function ProdukPage() {
       return;
     }
 
-    const costPerUnit =
-      form.costPerUnitText.trim() === ""
-        ? null
-        : Number(form.costPerUnitText);
-    if (
-      costPerUnit !== null &&
-      (!Number.isFinite(costPerUnit) || costPerUnit < 0)
-    ) {
-      setFormError("Biaya per unit harus angka 0 atau lebih.");
+    const costParsed = parseRupiahText(form.costPerUnitText);
+    if (costParsed.error) {
+      setFormError(`HPP / unit: ${costParsed.error}`);
       return;
     }
+    const costPerUnit = costParsed.value;
 
-    const sellingPrice =
-      form.sellingPriceText.trim() === ""
-        ? null
-        : Number(form.sellingPriceText);
-    if (
-      sellingPrice !== null &&
-      (!Number.isFinite(sellingPrice) || sellingPrice < 0)
-    ) {
-      setFormError("Harga jual harus angka 0 atau lebih.");
+    const priceParsed = parseRupiahText(form.sellingPriceText);
+    if (priceParsed.error) {
+      setFormError(`Harga jual: ${priceParsed.error}`);
       return;
     }
+    const sellingPrice = priceParsed.value;
 
-    const defaultBatchQty = Number(form.defaultBatchQtyText);
+    const batchParsed = parseQuantityText(form.defaultBatchQtyText);
+    const defaultBatchQty = batchParsed.value;
     if (
-      !Number.isFinite(defaultBatchQty) ||
+      batchParsed.error ||
+      defaultBatchQty === null ||
       !Number.isInteger(defaultBatchQty) ||
       defaultBatchQty < 0
     ) {
-      setFormError("Acuan awal harus bilangan bulat 0 atau lebih.");
+      setFormError("Acuan awal / hari harus bilangan bulat 0 atau lebih, mis. 25.");
       return;
     }
 
@@ -260,9 +255,9 @@ export default function ProdukPage() {
                 Acuan awal / hari
               </label>
               <input
-                type="number"
-                min={0}
-                step={1}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.defaultBatchQtyText}
                 onChange={(e) =>
                   setForm({ ...form, defaultBatchQtyText: e.target.value })
@@ -278,14 +273,14 @@ export default function ProdukPage() {
                 HPP / unit (Rp · opsional)
               </label>
               <input
-                type="number"
-                min={0}
-                step={100}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.costPerUnitText}
                 onChange={(e) =>
                   setForm({ ...form, costPerUnitText: e.target.value })
                 }
-                placeholder="—"
+                placeholder="mis. 2.500"
                 className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>
@@ -295,14 +290,14 @@ export default function ProdukPage() {
                 Harga jual (Rp · opsional)
               </label>
               <input
-                type="number"
-                min={0}
-                step={100}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 value={form.sellingPriceText}
                 onChange={(e) =>
                   setForm({ ...form, sellingPriceText: e.target.value })
                 }
-                placeholder="—"
+                placeholder="mis. 2.500"
                 className="w-full rounded-xl border border-neutral-200/90 bg-white px-3 py-2 text-sm font-medium tabular text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:border-brand-600 transition-colors"
               />
             </div>

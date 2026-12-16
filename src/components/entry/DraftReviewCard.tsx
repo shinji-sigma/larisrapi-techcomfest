@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Select } from "@/components/ui/Select";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { TimePicker } from "@/components/ui/TimePicker";
 import { formatRupiah } from "@/domain/formatting";
 import {
@@ -27,59 +28,6 @@ interface DraftReviewCardProps {
   onChange: (updated: DraftRecordItem) => void;
   onRemove: (tempId: string) => void;
   onQuickCreateProduct?: (name: string, tempId: string) => Promise<void>;
-}
-
-/**
- * Mengubah teks kolom jumlah menjadi angka TANPA membuang koma/titik.
- * "10,5" -> 10.5 (lalu ditolak validator), bukan 105 seperti <input type="number">.
- * Teks yang bukan angka -> NaN agar validator menampilkan error.
- */
-function parseQtyInput(value: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  if (!/^-?\d+(?:[.,]\d+)?$/.test(trimmed)) return Number.NaN;
-  return Number(trimmed.replace(",", "."));
-}
-
-function formatQtyForInput(value: number | null): string {
-  if (value === null || Number.isNaN(value)) return "";
-  return String(value).replace(".", ",");
-}
-
-function QtyInput({
-  value,
-  onChange,
-  label,
-  className,
-}: {
-  value: number | null;
-  onChange: (next: number | null) => void;
-  label: string;
-  className: string;
-}) {
-  const [text, setText] = useState(() => formatQtyForInput(value));
-
-  // Sinkronkan bila nilai diubah dari luar (mis. tombol perbaikan cepat),
-  // tanpa menimpa teks yang sedang diketik pengguna.
-  const inSync = Object.is(parseQtyInput(text), value);
-  if (!inSync && !(value !== null && Number.isNaN(value))) {
-    setText(formatQtyForInput(value));
-  }
-
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      aria-label={label}
-      value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        onChange(parseQtyInput(e.target.value));
-      }}
-      className={className}
-    />
-  );
 }
 
 export function DraftReviewCard({
@@ -301,8 +249,8 @@ export function DraftReviewCard({
                     </span>
                   )}
                 </div>
-                <QtyInput
-                  label={field.label}
+                <NumericInput
+                  ariaLabel={field.label}
                   value={draft[field.key]}
                   onChange={(next) => updateField(field.key, next)}
                   className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold tabular transition-colors focus:outline-none focus:border-brand-600 ${

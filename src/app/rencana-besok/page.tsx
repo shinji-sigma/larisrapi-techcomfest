@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { DatePicker } from "@/components/ui/DatePicker";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { buildProductionPlanCsv } from "@/domain/csv-export";
 import {
   addDays,
@@ -75,6 +76,11 @@ export default function RencanaBesokPage() {
     Record<string, EditablePlanState>
   >({});
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  // Produk yang kolom targetnya sedang berisi teks tidak sah (mis. "40,5").
+  const [invalidTargets, setInvalidTargets] = useState<Record<string, boolean>>(
+    {}
+  );
+  const hasInvalidTarget = Object.values(invalidTargets).some(Boolean);
 
   const productMap = useMemo(
     () => new Map(products.map((p) => [p.id, p])),
@@ -98,11 +104,15 @@ export default function RencanaBesokPage() {
       };
     }
     setDraftPlans(nextState);
+    setInvalidTargets({});
   }, [recommendations, plans, targetDate]);
 
   const updatePlannedQty = (productId: string, nextQty: number) => {
     const safeQty = Math.max(0, Math.round(nextQty));
     setSavedBanner(null);
+    setInvalidTargets((prev) =>
+      prev[productId] ? { ...prev, [productId]: false } : prev
+    );
     setDraftPlans((prev) => ({
       ...prev,
       [productId]: {
@@ -132,6 +142,7 @@ export default function RencanaBesokPage() {
       };
     }
     setDraftPlans(nextState);
+    setInvalidTargets({});
     setSavedBanner(null);
   };
 
@@ -170,6 +181,7 @@ export default function RencanaBesokPage() {
   const hasSavedPlanForDate = plans.some((p) => p.targetDate === targetDate);
 
   const handleSavePlans = () => {
+    if (hasInvalidTarget) return;
     const now = new Date().toISOString();
     const payload: ProductionPlan[] = recommendations.map((rec) => {
       const current = draftPlans[rec.productId];
@@ -382,7 +394,13 @@ export default function RencanaBesokPage() {
             <button
               type="button"
               onClick={handleSavePlans}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer"
+              disabled={hasInvalidTarget}
+              title={
+                hasInvalidTarget
+                  ? "Perbaiki target yang belum berupa bilangan bulat"
+                  : undefined
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               <Check className="h-3.5 w-3.5" />
               {hasSavedPlanForDate ? "Perbarui Rencana" : "Simpan Rencana"}
@@ -515,18 +533,33 @@ export default function RencanaBesokPage() {
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={current.plannedQty}
-                    onChange={(e) =>
-                      updatePlannedQty(
-                        rec.productId,
-                        Number(e.target.value) || 0
-                      )
+                  <NumericInput
+                    ariaLabel={`Target produksi ${rec.productName}`}
+                    value={
+                      invalidTargets[rec.productId]
+                        ? Number.NaN
+                        : current.plannedQty
                     }
-                    className="h-9 w-full text-center rounded-xl border border-neutral-200/90 bg-white text-base font-semibold text-neutral-950 tabular focus:outline-none focus:border-brand-600 transition-colors"
+                    onChange={(next) => {
+                      if (
+                        next !== null &&
+                        Number.isInteger(next) &&
+                        next >= 0
+                      ) {
+                        updatePlannedQty(rec.productId, next);
+                      } else {
+                        setSavedBanner(null);
+                        setInvalidTargets((prev) => ({
+                          ...prev,
+                          [rec.productId]: true,
+                        }));
+                      }
+                    }}
+                    className={`h-9 w-full text-center rounded-xl border bg-white text-base font-semibold tabular focus:outline-none focus:border-brand-600 transition-colors ${
+                      invalidTargets[rec.productId]
+                        ? "border-rose-400 bg-rose-50/40 text-rose-800"
+                        : "border-neutral-200/90 text-neutral-950"
+                    }`}
                   />
                   <button
                     type="button"
@@ -549,6 +582,12 @@ export default function RencanaBesokPage() {
                     +5
                   </button>
                 </div>
+                {invalidTargets[rec.productId] && (
+                  <p role="alert" className="text-[11px] text-rose-700 text-right">
+                    Target harus bilangan bulat 0 atau lebih (mis. 40, bukan
+                    40,5).
+                  </p>
+                )}
 
                 <div className="flex items-center justify-between gap-2">
                   <input

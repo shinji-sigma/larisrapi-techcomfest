@@ -10,6 +10,7 @@ import {
   Type,
   X,
 } from "lucide-react";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   convertProductDraftToProduct,
@@ -252,7 +253,15 @@ export function AiProductImporter({
     setDrafts((prev) => prev.filter((d) => d.tempId !== tempId));
   };
 
+  const isDraftNumberInvalid = (d: EditableProductDraft) =>
+    (d.costPerUnit !== null && !Number.isFinite(d.costPerUnit)) ||
+    (d.sellingPrice !== null && !Number.isFinite(d.sellingPrice)) ||
+    !Number.isInteger(d.defaultBatchQty) ||
+    d.defaultBatchQty < 0;
+  const hasInvalidDraftNumbers = drafts.some(isDraftNumberInvalid);
+
   const handleConfirmSave = () => {
+    if (hasInvalidDraftNumbers) return;
     const valid = drafts.filter((d) => d.name.trim().length > 0);
     if (valid.length === 0) return;
     const finalized = valid.map((d) => {
@@ -588,16 +597,14 @@ export function AiProductImporter({
                     <label className="block text-[10px] text-neutral-500 mb-0.5">
                       Acuan / hari
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <NumericInput
+                      ariaLabel={`Acuan per hari ${item.name}`}
                       value={item.defaultBatchQty}
-                      onChange={(e) =>
+                      requireInteger
+                      showError
+                      onChange={(next) =>
                         updateDraft(item.tempId, {
-                          defaultBatchQty: Math.max(
-                            0,
-                            Number(e.target.value) || 0
-                          ),
+                          defaultBatchQty: next ?? Number.NaN,
                         })
                       }
                       className="w-full rounded-lg border border-neutral-200/90 bg-white px-2 py-1 text-xs tabular"
@@ -607,18 +614,14 @@ export function AiProductImporter({
                     <label className="block text-[10px] text-neutral-500 mb-0.5">
                       HPP (Rp · opsional)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={item.costPerUnit ?? ""}
+                    <NumericInput
+                      kind="rupiah"
+                      ariaLabel={`HPP ${item.name}`}
+                      value={item.costPerUnit}
                       placeholder="—"
-                      onChange={(e) =>
-                        updateDraft(item.tempId, {
-                          costPerUnit:
-                            e.target.value === ""
-                              ? null
-                              : Math.max(0, Number(e.target.value) || 0),
-                        })
+                      showError
+                      onChange={(next) =>
+                        updateDraft(item.tempId, { costPerUnit: next })
                       }
                       className="w-full rounded-lg border border-neutral-200/90 bg-white px-2 py-1 text-xs tabular"
                     />
@@ -627,18 +630,14 @@ export function AiProductImporter({
                     <label className="block text-[10px] text-neutral-500 mb-0.5">
                       Harga jual (Rp)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={item.sellingPrice ?? ""}
+                    <NumericInput
+                      kind="rupiah"
+                      ariaLabel={`Harga jual ${item.name}`}
+                      value={item.sellingPrice}
                       placeholder="—"
-                      onChange={(e) =>
-                        updateDraft(item.tempId, {
-                          sellingPrice:
-                            e.target.value === ""
-                              ? null
-                              : Math.max(0, Number(e.target.value) || 0),
-                        })
+                      showError
+                      onChange={(next) =>
+                        updateDraft(item.tempId, { sellingPrice: next })
                       }
                       className="w-full rounded-lg border border-neutral-200/90 bg-white px-2 py-1 text-xs tabular"
                     />
@@ -668,7 +667,13 @@ export function AiProductImporter({
             <button
               type="button"
               onClick={handleConfirmSave}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer"
+              disabled={hasInvalidDraftNumbers}
+              title={
+                hasInvalidDraftNumbers
+                  ? "Perbaiki angka yang ditandai merah terlebih dahulu"
+                  : undefined
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-medium transition-all active:scale-95 tabular cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               <Check className="h-3.5 w-3.5" />
               Simpan {drafts.length} Produk ke Daftar

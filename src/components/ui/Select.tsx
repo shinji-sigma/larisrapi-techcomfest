@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { getBottomOverlayInset } from "./viewport-inset";
 import { Check, ChevronDown } from "lucide-react";
 
 export interface SelectOption {
@@ -34,6 +35,8 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
+  const [placeAbove, setPlaceAbove] = useState(false);
+  const [menuMaxHeight, setMenuMaxHeight] = useState(256);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -60,6 +63,20 @@ export function Select({
   }, [open, highlighted]);
 
   const openMenu = (startIndex?: number) => {
+    // Tentukan arah buka: ke atas bila ruang di bawah (setelah dikurangi
+    // bilah navigasi bawah di HP) tidak cukup untuk daftar pilihan.
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const desired = Math.min(256, options.length * 38 + 12);
+      const spaceBelow =
+        window.innerHeight - getBottomOverlayInset() - rect.bottom - 12;
+      const spaceAbove = rect.top - 72; // sisakan ruang untuk header lengket
+      const above = spaceBelow < desired && spaceAbove > spaceBelow;
+      setPlaceAbove(above);
+      setMenuMaxHeight(
+        Math.max(120, Math.min(256, above ? spaceAbove : spaceBelow))
+      );
+    }
     setHighlighted(
       startIndex ?? (selectedIndex >= 0 ? selectedIndex : 0)
     );
@@ -187,7 +204,10 @@ export function Select({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
-          className={`absolute z-50 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-brand-200/80 bg-[#fffdf8] p-1 shadow-[0_18px_40px_-16px_rgba(11,74,55,0.35)] animate-pop ${
+          style={{ maxHeight: menuMaxHeight }}
+          className={`absolute z-50 ${
+            placeAbove ? "bottom-full mb-1.5" : "top-full mt-1.5"
+          } overflow-y-auto rounded-xl border border-brand-200/80 bg-[#fffdf8] p-1 shadow-[0_18px_40px_-16px_rgba(11,74,55,0.35)] animate-pop ${
             align === "right" ? "right-0" : "left-0"
           } ${
             isMd

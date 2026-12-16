@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Clock } from "lucide-react";
+import { getBottomOverlayInset } from "./viewport-inset";
 
 const HOURS = Array.from({ length: 24 }, (_, index) =>
   String(index).padStart(2, "0")
@@ -89,7 +90,8 @@ export function TimePicker({
     setMinute(initial.minute);
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
-      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceBelow =
+        window.innerHeight - getBottomOverlayInset() - rect.bottom;
       setPlaceAbove(spaceBelow < 270 && rect.top > 270);
     }
     setOpen(true);
